@@ -14,9 +14,29 @@ const state = {
 	data: null,
 	full: null,
 };
+const parents = new WeakMap();
 let fullDataLoadPromise = null;
 let fullDataPending = false;
 let fullDataWaiters = [];
+
+const indexParents = (nodes, parent = null) => {
+	if (!Array.isArray(nodes)) return;
+	for (const node of nodes) {
+		if (!node || typeof node !== "object") continue;
+		parents.set(node, parent);
+		if (Array.isArray(node.children)) indexParents(node.children, node);
+	}
+};
+
+const getBreadcrumbPath = (folder) => {
+	const path = [];
+	let current = folder;
+	while (current) {
+		path.unshift(current);
+		current = parents.get(current) ?? null;
+	}
+	return path;
+};
 
 const isFullDataReady = () => state.full !== null;
 
@@ -36,12 +56,14 @@ const waitForFullData = () => {
 const getSearchSource = () => state.full ?? state.data ?? [];
 
 const render = (data) => {
+	indexParents(data);
 	state.data = data;
 	renderSidebar(data);
 	revealApp();
 };
 
 const setFullData = ({ data }) => {
+	indexParents(data);
 	state.full = data;
 	preloadFontSlices(data);
 	settleFullData(data);
@@ -184,4 +206,10 @@ const loadFullDataInBackground = (worker, onDone) => {
 	return promise;
 };
 
-export { getSearchSource, isFullDataReady, loadBookmarksData, waitForFullData };
+export {
+	getBreadcrumbPath,
+	getSearchSource,
+	isFullDataReady,
+	loadBookmarksData,
+	waitForFullData,
+};

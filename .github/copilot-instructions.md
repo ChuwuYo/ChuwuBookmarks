@@ -7,15 +7,15 @@ Purpose
 
 Big picture
 - Entry flow: index.html loads script.js, which initializes theme, sidebar state, workers, listeners, and restores search state.
-- Data pipeline: data-worker.js fetches structure.json first (lazy folder tree), then bookmarks.json in background; loader/index.js merges, caches, and re-renders.
-- Search pipeline: search/index.js posts cached data + index hash to search-worker.js; worker does LRU-cached search and returns results for render/search.js.
+- Data pipeline: data-worker.js fetches structure.json first (lazy folder tree), then bookmarks.json in background; loader/index.js indexes parent links, caches in IndexedDB via store.js, and renders the sidebar.
+- Search pipeline: search/index.js posts the flattened title/url index once per data source to search-worker.js; the worker returns matching entry positions for render/search.js.
 
 Key files
 - script.js: app bootstrap and DOMContentLoaded initialization.
-- assets/js/modules/loader/index.js: data loading, localStorage caching, and background full-data hydration.
-- assets/js/data-worker.js: structure.json -> bookmarks shape, full data fetch, index building, hash.
+- assets/js/modules/loader/index.js: data loading, IndexedDB caching (via store.js), read-only parent indexing, and background full-data hydration.
+- assets/js/data-worker.js: structure.json -> bookmarks shape, full data fetch, FNV-1a hash.
 - assets/js/modules/worker/index.js: singleton worker manager; add/remove listeners through wrappers.
-- assets/js/modules/search/index.js + assets/js/search-worker.js: search flow, debounce, cache.
+- assets/js/modules/search/index.js + assets/js/search-worker.js: search flow, debounce, in-worker index matching.
 - assets/js/modules/utils/url-state.js: the only reader/writer of the q/page URL state (`readSearchState()`, `writeSearchState()`).
 - assets/js/modules/render/: all DOM rendering (sidebar, content, home, theme).
 - assets/js/modules/listener/index.js: central event wiring.

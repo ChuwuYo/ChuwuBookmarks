@@ -56,12 +56,6 @@ const playPageTransition = (content) => {
 	);
 };
 
-const updateHistory = (page) => {
-	const keyword = document.querySelector("bm-search").value.trim();
-	if (!keyword) return;
-	writeSearchState({ query: keyword, page });
-};
-
 const pageFromUrl = (total) => Math.min(readSearchState().page ?? 1, total);
 
 const renderSearchResults = (view, results) => {
@@ -80,7 +74,7 @@ const renderSearchResults = (view, results) => {
 	const total = Math.ceil(sorted.length / ITEMS_PER_PAGE);
 	const page = pageFromUrl(total);
 	renderPage(container, sorted, page);
-	updateHistory(page);
+	writeSearchState({ page });
 
 	if (total <= 1) {
 		updateView(view, { content: [container] });
@@ -99,7 +93,7 @@ const showSearchPage = (page) => {
 	if (!paged || !isCurrentView(paged.view)) return;
 	renderPage(paged.container, paged.results, page);
 	playPageTransition(document.getElementById("content"));
-	updateHistory(page);
+	writeSearchState({ page });
 };
 
 export { renderSearchResults, showSearchPage };

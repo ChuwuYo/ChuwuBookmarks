@@ -1,14 +1,5 @@
 import { createCard } from "../../../components/bm-card/bm-card.js";
 
-const setParentReferences = (items, parent) => {
-	items.forEach((item) => {
-		if (item.type === "folder") {
-			item.parent = parent;
-			if (item.children) setParentReferences(item.children, item);
-		}
-	});
-};
-
 const renderSidebar = (data) => {
 	const sidebar = document.getElementById("sidebar-folders");
 	const fragment = document.createDocumentFragment();
@@ -25,25 +16,15 @@ const renderSidebar = (data) => {
 		(item) => item.type === "folder" && possibleRootNames.includes(item.title),
 	);
 
-	if (matchedRootFolders.length === 1) {
-		const rootFolder = matchedRootFolders[0];
-		const folders = rootFolder.children.filter(
-			(item) => item.type === "folder",
-		);
+	const sidebarFolders =
+		matchedRootFolders.length === 1
+			? (matchedRootFolders[0].children ?? []).filter(
+					(item) => item.type === "folder",
+				)
+			: matchedRootFolders;
 
-		folders.forEach((item) => {
-			item.parent = rootFolder;
-			if (item.children) setParentReferences(item.children, item);
-		});
-
-		for (const item of folders)
-			fragment.appendChild(createCard("folder", item));
-	} else if (matchedRootFolders.length > 1) {
-		matchedRootFolders.forEach((rootItem) => {
-			if (rootItem.children) setParentReferences(rootItem.children, rootItem);
-
-			fragment.appendChild(createCard("folder", rootItem));
-		});
+	for (const item of sidebarFolders) {
+		fragment.appendChild(createCard("folder", item));
 	}
 
 	[...fragment.children].forEach((card, index) => {
