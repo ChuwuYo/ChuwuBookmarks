@@ -37,15 +37,33 @@ describe("index.html integrity contracts", () => {
 	const html = readRootFile("index.html");
 
 	it("matches the inline theme script SHA-256 hash declared in meta CSP", () => {
-		const scriptMatch = /<head>[\s\S]*?<script>([\s\S]*?)<\/script>/.exec(html);
-		const cspMatch = /script-src\s+[^;]*'sha256-([^']+)'/.exec(html);
-		assert.ok(scriptMatch, "Expected an inline theme script in <head>");
-		assert.ok(cspMatch, "Expected a sha256 token in meta CSP script-src");
+		const head = /<head>([\s\S]*?)<\/head>/.exec(html);
+		assert.ok(head, "Expected a <head> block");
+		// 只允许主题脚本一个内联脚本
+		const inlineScripts = [...head[1].matchAll(/<script>([\s\S]*?)<\/script>/g)];
+		assert.equal(
+			inlineScripts.length,
+			1,
+			"Expected exactly one inline script in <head>",
+		);
 
-		const actualHash = createHash("sha256")
-			.update(scriptMatch[1], "utf8")
+		const cspMeta =
+			/<meta\b[^>]*http-equiv="Content-Security-Policy"[^>]*>/i.exec(html);
+		assert.ok(cspMeta, "Expected a meta Content-Security-Policy");
+		const cspContent = /content="([^"]*)"/i.exec(cspMeta[0])?.[1] ?? "";
+		const scriptSrc = /script-src\s+([^;]*)/.exec(cspContent)?.[1] ?? "";
+		const allowedHashes = new Set(
+			[...scriptSrc.matchAll(/'sha256-([^']+)'/g)].map((match) => match[1]),
+		);
+		assert.ok(allowedHashes.size > 0, "Expected a sha256 token in script-src");
+
+		const themeHash = createHash("sha256")
+			.update(inlineScripts[0][1], "utf8")
 			.digest("base64");
-		assert.equal(actualHash, cspMatch[1]);
+		assert.ok(
+			allowedHashes.has(themeHash),
+			`script-src is missing sha256-${themeHash}`,
+		);
 	});
 
 	it("keeps modulepreload links in sync with the static import graph of script.js", () => {

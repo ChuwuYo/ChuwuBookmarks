@@ -114,10 +114,13 @@ export class BmCard extends HTMLElement {
 
 	#renderFolder(item) {
 		const name = text(item.title) || "未命名文件夹";
+		this.#syncFolderAccessibility(name);
+
+		// 图标与标签都在且名字未变时不重建子节点，避免打断进行中的入场动画
+		const existingIcon = this.querySelector(":scope > .folder-icon");
 		const existingLabel = this.querySelector(":scope > .folder-name");
-		if (existingLabel && existingLabel.textContent === name) {
-			return;
-		}
+		if (existingIcon && existingLabel?.textContent === name) return;
+
 		const icon = document.createElement("span");
 		icon.className = "folder-icon";
 		icon.append(createIcon("folder"));
@@ -125,7 +128,9 @@ export class BmCard extends HTMLElement {
 		label.className = "folder-name";
 		label.textContent = name;
 		this.replaceChildren(icon, label);
+	}
 
+	#syncFolderAccessibility(name) {
 		this.tabIndex = 0;
 		this.setAttribute("role", "button");
 		this.setAttribute("aria-label", `文件夹: ${name}`);
