@@ -40,7 +40,9 @@ describe("index.html integrity contracts", () => {
 		const head = /<head>([\s\S]*?)<\/head>/.exec(html);
 		assert.ok(head, "Expected a <head> block");
 		// 只允许主题脚本一个内联脚本
-		const inlineScripts = [...head[1].matchAll(/<script>([\s\S]*?)<\/script>/g)];
+		const inlineScripts = [
+			...head[1].matchAll(/<script>([\s\S]*?)<\/script>/g),
+		];
 		assert.equal(
 			inlineScripts.length,
 			1,
