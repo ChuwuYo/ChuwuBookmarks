@@ -48,7 +48,7 @@ describe("index.html integrity contracts", () => {
 		assert.equal(actualHash, cspMatch[1]);
 	});
 
-	it(" keeps modulepreload links in sync with the static import graph of script.js", () => {
+	it("keeps modulepreload links in sync with the static import graph of script.js", () => {
 		const preloads = [
 			...html.matchAll(/<link\s+rel="modulepreload"\s+href="([^"]+)"/g),
 		]

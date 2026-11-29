@@ -88,7 +88,7 @@ bm-icon { width: var(--bm-icon-size, 1em); }
 `--enter-offset`，默认 `--motion-distance` 自下而上；面包屑取负值自上而下，侧边栏设为 `0px`
 只淡入），依次出现的延迟统一为 `calc(var(--item-index) * var(--stagger-step))`，
 `--item-index` 由渲染模块用 `style.setProperty()` 写在每一项上。GSAP 只用于首页标题的编排。
-侧边栏展开时 `.sidebar` 带 `data-entering`，其中的文件夹播放入场动画，播完后移除。
+首次渲染已展开的侧边栏或展开侧边栏时 `.sidebar` 带 `data-entering`，其中的文件夹播放入场动画，播完后移除。
 搜索翻页时 `#content` 带 `data-page-changing`，播放一次 `@keyframes dim-and-restore`
 （先变暗再恢复），`animationend` 时移除并聚焦第一项结果（书签的链接或文件夹卡片，`preventScroll`）。
 

@@ -106,14 +106,18 @@ export class BmCard extends HTMLElement {
 	render() {
 		const item = this.#item ?? {};
 		this.#renderedType = this.type;
-		this.classList.remove("folder", "bookmark");
-		this.classList.add(this.type);
+		this.classList.toggle("folder", this.type === "folder");
+		this.classList.toggle("bookmark", this.type !== "folder");
 		if (this.type === "folder") this.#renderFolder(item);
 		else this.#renderBookmark(item);
 	}
 
 	#renderFolder(item) {
 		const name = text(item.title) || "未命名文件夹";
+		const existingLabel = this.querySelector(":scope > .folder-name");
+		if (existingLabel && existingLabel.textContent === name) {
+			return;
+		}
 		const icon = document.createElement("span");
 		icon.className = "folder-icon";
 		icon.append(createIcon("folder"));
