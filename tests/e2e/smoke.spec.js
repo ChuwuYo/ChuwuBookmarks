@@ -6,14 +6,31 @@ import {
 	openApp,
 	openSidebarFolder,
 	settle,
+	sidebarStartsCollapsed,
 } from "./helpers.js";
 
 test.describe("smoke", () => {
-	test("home page renders sidebar tree and welcome text", async ({ page }) => {
+	test("home page renders sidebar tree and welcome text", async ({
+		page,
+	}, testInfo) => {
+		await page.addInitScript(() => {
+			window.__enterEvents = [];
+			document.addEventListener("animationstart", (e) => {
+				if (e.animationName === "enter" && e.target.closest?.(".sidebar")) {
+					window.__enterEvents.push(e.target.textContent);
+				}
+			});
+		});
 		await openApp(page);
 		await expect(page.locator("#sidebar-folders .folder")).toHaveCount(4);
 		await expect(page.locator(".home-message")).toBeVisible();
 		await expect(page.locator("#search-input")).toBeVisible();
+		expect(await page.evaluate(() => window.__enterEvents)).toEqual(
+			sidebarStartsCollapsed(testInfo)
+				? []
+				: ["常用", "开发", "工具", "空文件夹"],
+		);
+		await expect(page.locator(".sidebar")).not.toHaveAttribute("data-entering");
 	});
 
 	test("sidebar toggle collapses and expands", async ({ page }) => {

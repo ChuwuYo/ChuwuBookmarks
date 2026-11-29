@@ -1,17 +1,9 @@
 import { createCard } from "../../../components/bm-card/bm-card.js";
-
-const setParentReferences = (items, parent) => {
-	items.forEach((item) => {
-		if (item.type === "folder") {
-			item.parent = parent;
-			if (item.children) setParentReferences(item.children, item);
-		}
-	});
-};
+import { isSidebarOverlay } from "../utils/viewport.js";
+import { playFolderEntrance } from "./sidebar-state.js";
 
 const renderSidebar = (data) => {
 	const sidebar = document.getElementById("sidebar-folders");
-	const fragment = document.createDocumentFragment();
 
 	const possibleRootNames = [
 		"书签栏",
@@ -25,31 +17,46 @@ const renderSidebar = (data) => {
 		(item) => item.type === "folder" && possibleRootNames.includes(item.title),
 	);
 
-	if (matchedRootFolders.length === 1) {
-		const rootFolder = matchedRootFolders[0];
-		const folders = rootFolder.children.filter(
-			(item) => item.type === "folder",
+	const sidebarFolders =
+		matchedRootFolders.length === 1
+			? (matchedRootFolders[0].children ?? []).filter(
+					(item) => item.type === "folder",
+				)
+			: matchedRootFolders;
+
+	const existing = [...sidebar.children];
+	const sameFolders =
+		existing.length > 0 &&
+		existing.length === sidebarFolders.length &&
+		existing.every(
+			(card, index) => card.item?.title === sidebarFolders[index].title,
 		);
 
-		folders.forEach((item) => {
-			item.parent = rootFolder;
-			if (item.children) setParentReferences(item.children, item);
+	if (sameFolders) {
+		existing.forEach((card, index) => {
+			card.item = sidebarFolders[index];
 		});
+		return;
+	}
 
-		for (const item of folders)
-			fragment.appendChild(createCard("folder", item));
-	} else if (matchedRootFolders.length > 1) {
-		matchedRootFolders.forEach((rootItem) => {
-			if (rootItem.children) setParentReferences(rootItem.children, rootItem);
-
-			fragment.appendChild(createCard("folder", rootItem));
-		});
+	const fragment = document.createDocumentFragment();
+	for (const item of sidebarFolders) {
+		fragment.appendChild(createCard("folder", item));
 	}
 
 	[...fragment.children].forEach((card, index) => {
 		card.style.setProperty("--item-index", index);
 	});
 	sidebar.replaceChildren(fragment);
+
+	const host = sidebar.closest(".sidebar");
+	if (
+		sidebarFolders.length > 0 &&
+		host.dataset.state !== "collapsed" &&
+		!isSidebarOverlay()
+	) {
+		playFolderEntrance(host);
+	}
 };
 
 export { renderSidebar };

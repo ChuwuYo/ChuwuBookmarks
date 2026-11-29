@@ -24,19 +24,16 @@ const searchIndex = {
 	worker: null,
 };
 
-const isFolder = (node) =>
-	node.type === "folder" || Array.isArray(node.children);
-
 const buildEntries = (tree) => {
 	const entries = [];
-	const walk = (nodes, parent) => {
+	const walk = (nodes) => {
 		for (const node of nodes) {
 			if (!node || typeof node !== "object") continue;
-			const position = entries.push({ node, parent }) - 1;
-			if (Array.isArray(node.children)) walk(node.children, position);
+			entries.push(node);
+			if (Array.isArray(node.children)) walk(node.children);
 		}
 	};
-	walk(Array.isArray(tree) ? tree : [], -1);
+	walk(Array.isArray(tree) ? tree : []);
 	return entries;
 };
 
@@ -53,7 +50,7 @@ const ensureEntries = () => {
 const syncIndex = (worker) => {
 	ensureEntries();
 	if (searchIndex.worker === worker) return true;
-	const items = searchIndex.entries.map(({ node }) => [
+	const items = searchIndex.entries.map((node) => [
 		node.title ?? "",
 		node.url ?? "",
 	]);
@@ -64,21 +61,10 @@ const syncIndex = (worker) => {
 	return true;
 };
 
-const linkParents = (position) => {
-	let entry = searchIndex.entries[position];
-	while (entry) {
-		const parent = searchIndex.entries[entry.parent];
-		if (isFolder(entry.node)) entry.node.parent = parent?.node ?? null;
-		entry = parent;
-	}
-};
-
 const toResults = (positions) =>
 	positions.flatMap((position) => {
-		const entry = searchIndex.entries[position];
-		if (!entry) return [];
-		if (isFolder(entry.node)) linkParents(position);
-		return [entry.node];
+		const node = searchIndex.entries[position];
+		return node ? [node] : [];
 	});
 
 let workersWired = false;

@@ -1,7 +1,9 @@
 import { createCard } from "../../../components/bm-card/bm-card.js";
-import { waitForFullData } from "../loader/index.js";
+import { getBreadcrumbPath, waitForFullData } from "../loader/index.js";
 import { folderErrorMessage, loadingMessage } from "./message.js";
-import { showView, updateView } from "./view.js";
+import { isCurrentView, showView, updateView } from "./view.js";
+
+const resolvedFolders = new WeakMap();
 
 /**
  * structure.json 的文件夹 id 是层级下标路径（如 "0_1_0"），而 bookmarks.json
@@ -13,16 +15,13 @@ const findFolderByPath = (folderId, title, data) => {
 	const walk = (pick) => {
 		let nodes = data;
 		let node = null;
-		let parent = null;
 		for (const index of path) {
 			const candidates = pick(nodes ?? []);
 			if (!candidates[index]) return null;
-			parent = node;
 			node = candidates[index];
 			nodes = node.children;
 		}
 		if (title !== undefined && node.title !== title) return null;
-		node.parent = parent;
 		return node;
 	};
 	const foldersOnly = (nodes) => nodes.filter((n) => n.type === "folder");
@@ -32,14 +31,11 @@ const findFolderByPath = (folderId, title, data) => {
 const findFolderById = (folderId, data, title) => {
 	if (!data || !folderId) return null;
 
-	const search = (nodes, parent = null) => {
+	const search = (nodes) => {
 		for (const node of nodes) {
-			if (node.id === folderId) {
-				node.parent = parent;
-				return node;
-			}
+			if (node.id === folderId) return node;
 			if (node.children) {
-				const found = search(node.children, node);
+				const found = search(node.children);
 				if (found) return found;
 			}
 		}
@@ -61,19 +57,13 @@ const folderCards = (folder) => {
 	return [...cards("folder"), ...cards("bookmark")];
 };
 
-const renderMainContent = (folder) => {
+const renderMainContent = (rawFolder) => {
+	const folder = resolvedFolders.get(rawFolder) ?? rawFolder;
 	const view = showView();
 
 	requestAnimationFrame(async () => {
-		const breadcrumbPath = [];
-		let current = folder;
-		while (current) {
-			breadcrumbPath.unshift(current);
-			current = current.parent;
-		}
-
 		const crumbs = document.createElement("bm-breadcrumbs");
-		crumbs.path = breadcrumbPath;
+		crumbs.path = getBreadcrumbPath(folder);
 
 		if (!folder._lazyLoad || !folder.id) {
 			updateView(view, { content: folderCards(folder), breadcrumbs: [crumbs] });
@@ -84,18 +74,17 @@ const renderMainContent = (folder) => {
 		if (!updateView(view, { content: [loading], breadcrumbs: [crumbs] }))
 			return;
 
-		const fullFolder = findFolderById(
-			folder.id,
-			await waitForFullData(),
-			folder.title,
-		);
+		const fullData = await waitForFullData();
+		if (!isCurrentView(view)) return;
+
+		const fullFolder = findFolderById(folder.id, fullData, folder.title);
 		if (fullFolder) {
-			Object.assign(folder, fullFolder);
-			folder._lazyLoad = false;
+			resolvedFolders.set(folder, fullFolder);
+			crumbs.path = getBreadcrumbPath(fullFolder);
 		}
 		updateView(view, {
 			content: fullFolder
-				? folderCards(folder)
+				? folderCards(fullFolder)
 				: [folderErrorMessage(folder.title)],
 		});
 	});

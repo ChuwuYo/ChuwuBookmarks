@@ -3,12 +3,16 @@ import { isSidebarOverlay, onChange } from "../utils/viewport.js";
 let entrance = 0;
 
 const playFolderEntrance = (sidebar) => {
-	const id = ++entrance;
 	sidebar.dataset.entering = "";
 	const running = sidebar
 		.getAnimations({ subtree: true })
 		.filter((animation) => animation.animationName === "enter")
 		.map((animation) => animation.finished);
+	if (!running.length) {
+		delete sidebar.dataset.entering;
+		return;
+	}
+	const id = ++entrance;
 	Promise.allSettled(running).then(() => {
 		if (id === entrance) delete sidebar.dataset.entering;
 	});
@@ -33,10 +37,15 @@ const closeSidebarOverlay = () => {
 
 const initSidebarState = () => {
 	const sidebar = document.querySelector(".sidebar");
-	updateSidebarState(sidebar, isSidebarOverlay(), true);
+	updateSidebarState(sidebar, isSidebarOverlay());
 	onChange("sidebarOverlay", (overlay) =>
 		updateSidebarState(sidebar, overlay, true),
 	);
 };
 
-export { closeSidebarOverlay, initSidebarState, updateSidebarState };
+export {
+	closeSidebarOverlay,
+	initSidebarState,
+	playFolderEntrance,
+	updateSidebarState,
+};
