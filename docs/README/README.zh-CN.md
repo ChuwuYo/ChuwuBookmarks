@@ -9,60 +9,41 @@
 
 ---
 
-项目概述
+## 项目概述
+
+这是一个零构建的静态书签导航网页模板，可将导出的浏览器书签 JSON 转换为支持多级文件夹、实时搜索与面包屑导航的网页应用（仅用于展示与导航，不提供书签管理功能）。
+
+示例部署：[初五的书签回廊](https://tabs.chuwu.top/)  
+镜像站点：[Cloudflare Pages](https://chuwubookmarks.pages.dev/) · [Vercel](https://chuwubookmarks.vercel.app/) · [Netlify](https://chuwubookmarks.netlify.app/) · [GitHub Pages](https://chuwuyo.github.io/ChuwuBookmarks/)
+
 ---
-
-这是一个基于浏览器的书签导航网页模板，旨在将JSON书签数据转换为一个美观且功能丰富的网页应用，支持多级文件夹、搜索、面包屑导航等，不提供书签管理功能。
-
-访问[初五的书签回廊](https://tabs.chuwu.top/)查看示例部署。
-
-也可访问以下链接进行体验：
-
-[CloudFlare](https://chuwubookmarks.pages.dev/)
-
-[Vercel](https://chuwubookmarks.vercel.app/)
-
-[Netlify](https://chuwubookmarks.netlify.app/)
-
-[GithubPages](https://chuwuyo.github.io/ChuwuBookmarks/)
-
-***
 
 ## 快速开始
 
-1. **获取项目**：Fork 或克隆本仓库到本地
-   
+1. **获取项目**：Fork 或克隆本仓库到本地：
+
    ```bash
    git clone https://github.com/ChuwuYo/ChuwuBookmarks.git
    ```
 
-2. **导出书签**：使用 [BookmarksPortal](https://github.com/ChuwuYo/BookmarksPortal) 导出您的书签数据文件和目录结构文件两个JSON文件
+2. **导出书签**：使用 [BookmarksPortal](https://github.com/ChuwuYo/BookmarksPortal) 导出书签数据文件和目录结构文件。
+3. **放入文件**：将导出的书签文件重命名为 `bookmarks.json`，与 `structure.json` 一同放在仓库根目录。
+4. **部署使用**：将仓库根目录部署到任意静态网站托管服务（如 GitHub Pages、Vercel、Netlify、Cloudflare Pages、EdgeOne 等）。
+5. **自定义主页**（可选）：在 `site.config.js` 中修改主页标题和副标题后重新部署即可。
+6. **SEO 与 PWA 配置**（可选）：按需修改 `index.html`、`sitemap.xml`、`robots.txt`、`manifest.json` 和 `structured-data.json`（各文件内均标注了必填和可选字段）。
 
-3. **导入文件**：将导出的书签文件重命名为 `bookmarks.json`，与目录结构文件 `structure.json` 一同放在根目录下
-
-4. **部署使用**：将项目部署到您喜欢的静态网站托管服务（如 GitHub Pages、Vercel、Netlify、Cloudflare、Edgeone 等）
-
-5. **自定义主页**（可选）：在 `site.config.js` 中修改主页标题和副标题，修改后重新部署即可生效
-
-6. **SEO配置**（可选）：项目包含SEO优化文件，部署时可根据需要修改以下文件中的配置：
-   - `index.html`：修改Open Graph数据、meta标签、canonical链接和结构化数据
-   - `sitemap.xml`：更新网站URL和最后修改日期
-   - `robots.txt`：调整爬虫规则和sitemap链接
-   - `manifest.json`：自定义PWA应用信息
-   - `structured-data.json`：结构化数据
-   - 所有配置文件都包含清晰的注释提示，标明了必填和可选字段
-
-***
+---
 
 ## 界面截图
-### PC：
+
+### PC
 
 <div align="center">
     <img src="../screenshots/pc-light.png" alt="PC Light">
     <img src="../screenshots/pc-dark.png" alt="PC Dark">
 </div>
 
-### 移动端：
+### 移动端
 
 <table>
     <tr>
@@ -77,81 +58,26 @@
 
 ---
 
-### **核心功能**
+## 核心功能
 
-1. **侧边栏导航**：
-   
-   * 显示一级文件夹
-   
-   * 点击一级文件夹时，在右侧主内容区显示子文件夹和书签
-   
-   * 支持多级文件夹的嵌套展开和折叠
-
-2. **主内容区**：
-   
-   * 显示当前文件夹的子文件夹和书签
-
-   * 书签以卡片形式展示，支持点击跳转
-   
-   * 文件夹以图标形式展示，支持点击进入子文件夹
-
-3. **面包屑导航**：
-   
-   * 显示当前路径（点击的文件夹层级）
-   
-   * 支持通过面包屑导航返回上一级
-
-4. **搜索功能**：
-   
-   * 支持按标题或URL搜索书签
-  
-   * 实时渲染
-
-   * 搜索结果分页
- 
-   * 文件夹类型结果显示完整路径
-
-5. **主题切换**：
-   
-   * 支持深色模式和浅色模式切换
-
-   * 未手动选择时跟随系统深浅色；切换到与系统不同的主题后记住该选择，切回与系统相同的主题即恢复跟随系统，其他已打开的标签页同步更新
-
-   * 首屏绘制前就应用已保存的主题，不会闪白
-
-   * 支持 View Transitions 且未开启“减少动态效果”的浏览器中，主题以切换按钮为圆心做圆形过渡：切到深色时从按钮处展开，切回浅色时收缩回按钮
-  
-   * PC端支持鼠标悬停动效，移动端优化触屏交互
-
-6. **响应式设计**：
-    
-    * 支持移动端(<480px)、平板端(480px-1023px)和PC端(≥1024px)的响应式布局
-    
-    * 小于1024px屏幕自动收起侧边栏，大于等于1024px屏幕默认展开；只在窗口宽度跨过1024px时自动切换，其他尺寸变化不会覆盖手动展开或收起
-
-7. **GSAP动画支持**：
-
-   * 主页消息加入GSAP动画内容
-
-8. **键盘聚焦支持**：
-
-   * 支持 `Tab` 键聚焦网页内容
-
-   * 支持 `Ctrl + K`（macOS 上为 `⌘ + K`）快捷键聚焦搜索框
+- **多级文件夹与面包屑导航**：支持侧边栏与主内容区的多级文件夹浏览，并通过面包屑快速返回上级。
+- **实时搜索**：支持按标题或 URL 搜索书签与文件夹，结果分页展示，文件夹结果附带完整路径。
+- **浅色 / 深色主题**：默认跟随系统主题，手动切换后跨标签页同步并避免首屏闪白；支持 View Transitions 时提供平滑过渡。
+- **响应式布局**：适配移动端、平板与桌面端，窄屏下自动收起侧边栏。
+- **键盘导航**：完整键盘焦点支持，支持 `Ctrl + K`（macOS 为 `⌘ + K`）快速聚焦搜索框。
+- **零构建静态部署**：基于原生 ES Modules 与 Web Components，无需打包工具或框架，Fork 即可直接部署。
 
 ---
 
-## 感谢所有贡献者作出的努力
+## 贡献者
+
 <a href="https://github.com/ChuwuYo/ChuwuBookmarks/graphs/contributors" target="_blank">
   <img src="https://contrib.rocks/image?repo=ChuwuYo/ChuwuBookmarks" />
 </a>
 
-### 谁都能成为“造物主”
-
-***
+---
 
 ## 其他参考项目
 
-[Pintree](https://github.com/Pintree-io/pintree)（开源 + 付费模式 + 广告）
-
-[TabMark](https://github.com/Alanrk/TabMark-Bookmark-New-Tab)（开源的浏览器扩展）
+- [Pintree](https://github.com/Pintree-io/pintree)（开源 + 付费模式 + 广告）
+- [TabMark](https://github.com/Alanrk/TabMark-Bookmark-New-Tab)（开源浏览器扩展）

@@ -2,65 +2,45 @@
     <img src="assets/icon/bocchi.webp" alt="CWBocchi" width="150" height="150">
     <h1>ChuwuBookmarks</h1>
     <h3><a href="README.md">English</a> | <a href="docs/README/README.zh-CN.md">简体中文</a></h3>
-
 </div>
 
 ---
 
-Project Overview
+## Overview
+
+A static, zero-build bookmark navigation template that turns exported browser bookmark JSON into a web app with nested folders, real-time search, and breadcrumb navigation (read-only; does not include bookmark management).
+
+Demo: [Chuwu's Bookmark Corridor](https://tabs.chuwu.top/)  
+Mirrors: [Cloudflare Pages](https://chuwubookmarks.pages.dev/) · [Vercel](https://chuwubookmarks.vercel.app/) · [Netlify](https://chuwubookmarks.netlify.app/) · [GitHub Pages](https://chuwuyo.github.io/ChuwuBookmarks/)
+
 ---
-
-This browser-based bookmark navigation template transforms JSON bookmark data into a visually appealing and feature-rich web application. It supports multi-level folders, search functionality, breadcrumb navigation, and more, but does not include bookmark management capabilities.
-
-Visit [Chuwu's Bookmark Corridor](https://tabs.chuwu.top/) to view example deployments.
-
-You can also visit the following links to experience the service:
-
-[CloudFlare](https://chuwubookmarks.pages.dev/)
-
-[Vercel](https://chuwubookmarks.vercel.app/)
-
-[Netlify](https://chuwubookmarks.netlify.app/)
-
-[GithubPages](https://chuwuyo.github.io/ChuwuBookmarks/)
-
-***
 
 ## Quick Start
 
-1. **Get the Project**: Fork or clone this repository locally
-   
+1. **Get the project**: Fork or clone this repository:
+
    ```bash
    git clone https://github.com/ChuwuYo/ChuwuBookmarks.git
    ```
 
-2. **Export Bookmarks**: Use [BookmarksPortal](https://github.com/ChuwuYo/BookmarksPortal) to export two JSON files: your bookmark data file and directory structure file
+2. **Export bookmarks**: Use [BookmarksPortal](https://github.com/ChuwuYo/BookmarksPortal) to export your bookmark data file and directory structure file.
+3. **Place files**: Rename the bookmark file to `bookmarks.json` and place it in the repository root alongside `structure.json`.
+4. **Deploy**: Host the repository root on any static hosting service (GitHub Pages, Vercel, Netlify, Cloudflare Pages, EdgeOne, etc.).
+5. **Customize homepage** (optional): Edit the title and subtitle in `site.config.js` and redeploy.
+6. **SEO & PWA** (optional): Update `index.html`, `sitemap.xml`, `robots.txt`, `manifest.json`, and `structured-data.json` as needed (each file documents its required and optional fields).
 
-3. **Import Files**: Rename the exported bookmark file to `bookmarks.json` and place it in the root directory along with the directory structure file `structure.json`
-
-4. **Deploy and Use**: Deploy the project to your preferred static website hosting service (such as GitHub Pages, Vercel, Netlify, Cloudflare, Edgeone, etc.)
-
-5. **Customize the Homepage** (Optional): Edit the homepage title and subtitle in `site.config.js`, then redeploy for the change to take effect
-
-6. **SEO Configuration** (Optional): The project includes complete SEO optimization files. When deploying, you can modify the following files according to your needs:
-   - `index.html`: Modify Open Graph data, meta tags, canonical links, and structured data
-   - `sitemap.xml`: Update website URL and last modified date
-   - `robots.txt`: Adjust crawler rules and sitemap links
-   - `manifest.json`: Customize PWA application information
-   - `structured-data.json`: Structured Data
-   - All configuration files contain clear comment prompts indicating required and optional fields
-
-***
+---
 
 ## Screenshots
-### PC:
+
+### PC
 
 <div align="center">
     <img src="docs/screenshots/pc-light.png" alt="PC Light">
     <img src="docs/screenshots/pc-dark.png" alt="PC Dark">
 </div>
 
-### Mobile:
+### Mobile
 
 <table>
     <tr>
@@ -75,83 +55,26 @@ You can also visit the following links to experience the service:
 
 ---
 
-### **Core Features**
+## Features
 
-1. **Sidebar Navigation**:
-   
-   * Displays first-level folders
-   
-   * Clicking a first-level folder displays subfolders and bookmarks in the main content area
-   
-   * Supports expanding and collapsing nested multi-level folders
-
-2. **Main Content Area**:
-   
-   * Displays subfolders and bookmarks of the current folder
-
-   * Bookmarks are displayed as cards, supporting click-to-navigate
-   
-   * Folders are displayed as icons, supporting click-to-enter subfolders
-
-3. **Breadcrumb Navigation**:
-   
-   * Displays the current path (folder hierarchy)
-   
-   * Supports returning to the previous level via breadcrumb navigation
-
-4. **Search Functionality**:
-   
-   * Supports searching bookmarks by title or URL
-   
-   * Search results replace the content in the main content area
-   
-   * Real-time search results
-
-   * Pagination of search results
-  
-   * Folder-type results display the full path
-
-5. **Theme Switching**:
-   
-   * Supports switching between dark and light modes
-   
-   * Follows the system color scheme until you pick a different one, then remembers that choice; switching back to the system's scheme returns to following the system, and other open tabs update to match
-
-   * The saved theme is applied before the first paint, so the page does not flash
-   
-   * In browsers that support View Transitions (with reduced motion off), switching uses a circular transition centered on the toggle button: switching to dark expands from it, switching to light shrinks back into it
-   
-   * PC supports hover effects, mobile optimization for touch interaction
-
-6. **Responsive Design**:
-    
-    * Supports responsive layout for mobile(<480px), tablet(480px-1023px), and desktop(≥1024px) devices
-    
-    * Automatically collapses sidebar on screens smaller than 1024px, keeps it expanded on screens 1024px and above; it only switches automatically when the window crosses 1024px, so a manual toggle survives other resizes
-
-7. **GSAP Animation Support**:
-
-   * Homepage messages incorporate GSAP animation content
-
-8. **Keyboard Focus Support**:
-
-   * Supports focusing on webpage content using the `Tab` key
-
-   * Supports focusing on the search box using the `Ctrl + K` shortcut (`⌘ + K` on macOS)
+- **Multi-level folders & breadcrumbs**: Browse nested folders from the sidebar or main view with breadcrumb path navigation.
+- **Real-time search**: Search bookmarks and folders by title or URL with paginated results and full paths for folder matches.
+- **Light & dark themes**: Follows system preference by default, syncs manual choices across tabs without initial flash, and supports smooth View Transitions when available.
+- **Responsive layout**: Adapts across mobile, tablet, and desktop viewports with automatic sidebar collapsing on narrow screens.
+- **Keyboard navigation**: Full keyboard focus support plus `Ctrl + K` (`⌘ + K` on macOS) to focus the search box.
+- **Zero-build static deployment**: Native ES modules and Web Components with no bundler or framework — fork and deploy as-is.
 
 ---
 
-## Thanks to all contributors for their efforts
+## Contributors
+
 <a href="https://github.com/ChuwuYo/ChuwuBookmarks/graphs/contributors" target="_blank">
   <img src="https://contrib.rocks/image?repo=ChuwuYo/ChuwuBookmarks" />
 </a>
 
-### Anyone Can Become a "Creator"
-
-***
+---
 
 ## Other Reference Projects
 
-[Pintree](https://github.com/Pintree-io/pintree) (open-source + paid model + advertisements)
-
-[TabMark](https://github.com/Alanrk/TabMark-Bookmark-New-Tab) (open-source browser extension)
+- [Pintree](https://github.com/Pintree-io/pintree) (open-source + paid model + advertisements)
+- [TabMark](https://github.com/Alanrk/TabMark-Bookmark-New-Tab) (open-source browser extension)
