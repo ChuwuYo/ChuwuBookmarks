@@ -45,8 +45,9 @@ GitHub Pages, Vercel, Netlify or Cloudflare Pages.
 - Entrances and staggers are CSS only: the shared `@keyframes enter` with
   `--item-index` × `--stagger-step`; GSAP is used for the home title only.
   `#content` and `#breadcrumbs` are written only through `showView()` /
-  `updateView()` in `render/view.js`; async work checks its view id with
-  `isCurrentView()` before writing. Loading, empty and error nodes are built by
+  `updateView()` from `createView(ctx)` in `render/view.js`; async work checks
+  its view id with `ctx.isCurrentView()` before writing. Loading, empty and error
+  nodes are built by
   `render/message.js`, containers are cleared with `replaceChildren()`, and the
   `q`/`page` URL state is read and written only through
   `assets/js/modules/utils/url-state.js`.
@@ -56,7 +57,7 @@ GitHub Pages, Vercel, Netlify or Cloudflare Pages.
 | Path | Purpose |
 | --- | --- |
 | `index.html`, `script.js` | Entry document (links every stylesheet in cascade order), bootstrap |
-| `assets/js/modules/` | App modules (render, listener, loader, search, worker, store, utils) |
+| `assets/js/modules/` | App modules (core, render, listener, loader, search, worker, store, utils) |
 | `assets/js/data-worker.js`, `assets/js/search-worker.js` | Web Workers for data loading and search |
 | `assets/components/<name>/` | Light-DOM custom elements (JS + CSS pair each), spec in `docs/components.md` |
 | `assets/css/` | Global stylesheets linked from `index.html`; all global colour, focus, radius, z-index and motion tokens live in `base.css`, colour tokens use `light-dark()`; a component's own tunable variables are declared in its component CSS |
@@ -96,7 +97,10 @@ and after layout work and only refresh baselines for intended changes.
 
 ## Page loading
 
-- `script.js` renders the home view at startup (it needs only
+- `script.js` wires `CoreContext` (`assets/js/modules/core.js`) with 7 plugins
+  (`HomeAnimationPlugin`, `FontSlicePlugin`, `RendererPlugin`, `DataLoaderPlugin`,
+  `SearchWorkerPlugin`, `ThemePlugin`, `IntentPlugin`) and emits `app:boot` /
+  `app:ready`. `RendererPlugin` renders the home view at startup (it needs only
   `site.config.js`); when the URL carries `q` it restores that search
   instead. A successful bookmark data load only fills the sidebar and never
   re-renders the main view; when loading fails with no cache, the error

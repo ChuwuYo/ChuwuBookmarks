@@ -1,23 +1,9 @@
 import site from "../../../../site.config.js";
-import { durationS, GSAP_EASE } from "../utils/motion.js";
-import { isCurrentView, showView } from "./view.js";
-
-const createHomeStructure = () => {
-	const homeMessage = document.createElement("div");
-	homeMessage.className = "home-message centered-element vertical-center";
-	homeMessage.setAttribute("role", "status");
-	homeMessage.setAttribute("aria-live", "polite");
-
-	const chineseText = document.createElement("div");
-	chineseText.className = "chinese-text";
-
-	const englishText = document.createElement("div");
-	englishText.className = "english-text";
-
-	homeMessage.append(chineseText, englishText);
-
-	return { homeMessage, chineseText, englishText };
-};
+import {
+	durationS,
+	GSAP_EASE,
+	syncGsapWithReducedMotion,
+} from "../utils/motion.js";
 
 const setupHomeTextAnimation = (homeMessage, chineseText, englishText) => {
 	gsap.set(homeMessage, { opacity: 0 });
@@ -159,15 +145,16 @@ const setupEnglishCharacterAnimation = (spans) => {
 	});
 };
 
-const renderHome = () => {
-	const { homeMessage, chineseText, englishText } = createHomeStructure();
-	const view = showView({ content: [homeMessage] });
+const playHomeAnimation = (ctx, { viewId, elements }) => {
+	if (typeof gsap === "undefined") return;
+	const { homeMessage, chineseText, englishText } = elements ?? {};
+	if (!homeMessage || !chineseText || !englishText) return;
 
 	setupHomeTextAnimation(homeMessage, chineseText, englishText);
 	createHomeTextTimeline(homeMessage, chineseText, englishText);
 
 	requestAnimationFrame(() => {
-		if (!isCurrentView(view)) return;
+		if (!ctx.isCurrentView(viewId)) return;
 		const { fragment: chineseFragment, spans: chineseSpans } =
 			createCharacterSpans(site.title);
 		chineseText.replaceChildren(chineseFragment);
@@ -180,4 +167,12 @@ const renderHome = () => {
 	});
 };
 
-export { renderHome };
+export const HomeAnimationPlugin = {
+	name: "home-animation",
+	install(ctx) {
+		ctx.on("app:boot", () => syncGsapWithReducedMotion());
+		ctx.on("view:rendered", ({ mode, viewId, elements }) => {
+			if (mode === "home") playHomeAnimation(ctx, { viewId, elements });
+		});
+	},
+};

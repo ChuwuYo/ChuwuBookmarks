@@ -1,95 +1,79 @@
-import { dataErrorMessage } from "../render/message.js";
-import { revealApp } from "../render/reveal.js";
-import { renderSidebar } from "../render/sidebar.js";
-import { showView } from "../render/view.js";
 import { readCache, removeLegacyCache, writeCache } from "../store.js";
 import { getDataWorkerWrapper } from "../worker/index.js";
-import {
-	loadFirstScreenFonts,
-	loadSearchFontOnFocus,
-	preloadFontSlices,
-} from "./font-slices.js";
 
-const state = {
-	data: null,
-	full: null,
-};
-const parents = new WeakMap();
 let fullDataLoadPromise = null;
-let fullDataPending = false;
-let fullDataWaiters = [];
+let cancelBackgroundLoad = null;
 
-const indexParents = (nodes, parent = null) => {
-	if (!Array.isArray(nodes)) return;
-	for (const node of nodes) {
-		if (!node || typeof node !== "object") continue;
-		parents.set(node, parent);
-		if (Array.isArray(node.children)) indexParents(node.children, node);
-	}
-};
-
-const getBreadcrumbPath = (folder) => {
-	const path = [];
-	let current = folder;
-	while (current) {
-		path.unshift(current);
-		current = parents.get(current) ?? null;
-	}
-	return path;
-};
-
-const isFullDataReady = () => state.full !== null;
-
-const settleFullData = (data) => {
-	fullDataPending = false;
-	const waiters = fullDataWaiters;
-	fullDataWaiters = [];
-	for (const resolve of waiters) resolve(data);
-};
-
-const waitForFullData = () => {
-	if (state.full) return Promise.resolve(state.full);
-	if (!fullDataPending) return Promise.resolve(null);
-	return new Promise((resolve) => fullDataWaiters.push(resolve));
-};
-
-const getSearchSource = () => state.full ?? state.data ?? [];
-
-const render = (data) => {
-	indexParents(data);
-	state.data = data;
-	renderSidebar(data);
-	revealApp();
-};
-
-const setFullData = ({ data }) => {
-	indexParents(data);
-	state.full = data;
-	preloadFontSlices(data);
-	settleFullData(data);
-};
-
-const renderFromCache = async () => {
+const hydrateFromCache = async (ctx) => {
 	const [bookmarks, structure] = await Promise.all([
 		readCache("bookmarks"),
 		readCache("structure"),
 	]);
 	if (bookmarks?.data) {
-		setFullData(bookmarks);
-		await loadFirstScreenFonts(bookmarks.data);
-		render(bookmarks.data);
+		await ctx.emitAsync("data:before-paint", {
+			tree: bookmarks.data,
+			source: "cache",
+		});
+		ctx.setTree(bookmarks.data, { isFull: true, source: "cache" });
 	} else if (structure?.data) {
-		await loadFirstScreenFonts(structure.data);
-		render(structure.data);
+		await ctx.emitAsync("data:before-paint", {
+			tree: structure.data,
+			source: "cache",
+		});
+		ctx.setTree(structure.data, { isFull: false, source: "cache" });
 	}
 	return { bookmarks, structure };
 };
 
-const loadBookmarksData = async () => {
+const loadFullDataInBackground = (ctx, worker, onDone) => {
+	if (fullDataLoadPromise) return fullDataLoadPromise;
+
+	let settled = false;
+	fullDataLoadPromise = new Promise((resolve) => {
+		const finish = (data) => {
+			settled = true;
+			worker.removeMessageListener(onMessage);
+			cancelBackgroundLoad = null;
+			fullDataLoadPromise = null;
+			resolve(data);
+		};
+		cancelBackgroundLoad = () => finish(null);
+
+		function onMessage(event) {
+			const { status, data, hash, isFullData, error } = event.data;
+			if (!isFullData) return;
+
+			if (status === "success") {
+				writeCache("bookmarks", { hash, data });
+				ctx.setTree(data, { isFull: true, source: "network" });
+				onDone();
+				finish(data);
+				return;
+			}
+			console.warn("Full data background load failed:", error);
+			onDone();
+			finish(null);
+			ctx.setFullDataPending(false);
+		}
+
+		worker.addMessageListener(onMessage);
+		if (!worker.postMessage({ action: "loadFullData" })) {
+			console.warn("[Loader] Failed to request full data loading from worker");
+			onDone();
+			finish(null);
+			ctx.setFullDataPending(false);
+		}
+	});
+	const promise = fullDataLoadPromise;
+	// executor 内同步失败时 finish 已清空，外层赋值不能把已结算的 Promise 写回
+	if (settled) fullDataLoadPromise = null;
+	return promise;
+};
+
+const loadBookmarksData = async (ctx) => {
 	removeLegacyCache();
-	loadSearchFontOnFocus();
-	fullDataPending = true;
-	const cached = await renderFromCache();
+	ctx.setFullDataPending(true);
+	const cached = await hydrateFromCache(ctx);
 	const hasCachedData = Boolean(cached.bookmarks || cached.structure);
 
 	const worker = getDataWorkerWrapper();
@@ -101,9 +85,10 @@ const loadBookmarksData = async () => {
 	const fail = (error) => {
 		console.error("Worker failed to load data:", error);
 		stop();
-		cancelFullDataLoad();
+		cancelBackgroundLoad?.();
+		ctx.setFullDataPending(false);
 		if (!hasCachedData) {
-			showView({ content: [dataErrorMessage(new Error(error))] });
+			ctx.emit("data:error", { error: new Error(error) });
 		}
 	};
 
@@ -115,9 +100,9 @@ const loadBookmarksData = async () => {
 			case "structure_loaded":
 				if (!hasCachedData || hash !== cached.structure?.hash) {
 					writeCache("structure", { hash, data });
-					render(data);
+					ctx.setTree(data, { isFull: false, source: "network" });
 				}
-				loadFullDataInBackground(worker, stop);
+				loadFullDataInBackground(ctx, worker, stop);
 				break;
 			case "structure_not_found":
 				if (!worker.postMessage({ action: "loadData" })) {
@@ -127,12 +112,11 @@ const loadBookmarksData = async () => {
 				break;
 			case "success":
 				stop();
-				setFullData({ data });
 				if (hash !== cached.bookmarks?.hash) {
 					writeCache("bookmarks", { hash, data });
-					render(data);
-				} else if (!hasCachedData) {
-					render(data);
+					ctx.setTree(data, { isFull: true, source: "network" });
+				} else if (!cached.bookmarks?.data) {
+					ctx.setTree(data, { isFull: true, source: "network" });
 				}
 				break;
 			case "error":
@@ -155,61 +139,17 @@ const loadBookmarksData = async () => {
 	}
 };
 
-let cancelBackgroundLoad = null;
-const cancelFullDataLoad = () => {
-	cancelBackgroundLoad?.();
-	if (!state.full) settleFullData(null);
-};
-
-const loadFullDataInBackground = (worker, onDone) => {
-	if (fullDataLoadPromise) return fullDataLoadPromise;
-
-	let settled = false;
-	fullDataLoadPromise = new Promise((resolve) => {
-		const finish = (data) => {
-			settled = true;
-			worker.removeMessageListener(onMessage);
-			cancelBackgroundLoad = null;
-			fullDataLoadPromise = null;
-			resolve(data);
-		};
-		cancelBackgroundLoad = () => finish(null);
-
-		function onMessage(event) {
-			const { status, data, hash, isFullData, error } = event.data;
-			if (!isFullData) return;
-
-			if (status === "success") {
-				setFullData({ data });
-				writeCache("bookmarks", { hash, data });
-				render(data);
-				onDone();
-				finish(data);
-				return;
-			}
-			console.warn("Full data background load failed:", error);
-			onDone();
-			finish(null);
-			if (!state.full) settleFullData(null);
-		}
-
-		worker.addMessageListener(onMessage);
-		if (!worker.postMessage({ action: "loadFullData" })) {
-			console.warn("[Loader] Failed to request full data loading from worker");
-			finish(null);
-			if (!state.full) settleFullData(null);
-		}
-	});
-	const promise = fullDataLoadPromise;
-	// executor 内同步失败时 finish 已清空，外层赋值不能把已结算的 Promise 写回
-	if (settled) fullDataLoadPromise = null;
-	return promise;
-};
-
-export {
-	getBreadcrumbPath,
-	getSearchSource,
-	isFullDataReady,
-	loadBookmarksData,
-	waitForFullData,
+export const DataLoaderPlugin = {
+	name: "data-loader",
+	install(ctx) {
+		ctx.on("app:boot", () => {
+			loadBookmarksData(ctx).catch((error) => {
+				console.error("加载书签数据失败:", error);
+				ctx.setFullDataPending(false);
+				if (!ctx.getSearchSource().length) {
+					ctx.emit("data:error", { error });
+				}
+			});
+		});
+	},
 };

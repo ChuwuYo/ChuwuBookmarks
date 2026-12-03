@@ -1,11 +1,47 @@
+import { trackScrollActivity } from "../utils/scroll-activity.js";
 import { initComponentListeners } from "./component-listener.js";
 import { initTitleListeners } from "./title-listener.js";
-import { initUIListeners } from "./ui-listener.js";
 
-const initEventListeners = (debounceSearch) => {
-	initTitleListeners();
-	initComponentListeners(debounceSearch);
-	initUIListeners();
+const setupHomeButton = (ctx) => {
+	let isProcessing = false;
+
+	const handleHomeNavigation = () => {
+		if (isProcessing) return;
+		isProcessing = true;
+
+		requestAnimationFrame(() => {
+			try {
+				ctx.emit("nav:home", { clearSearch: true });
+			} finally {
+				requestAnimationFrame(() => {
+					isProcessing = false;
+				});
+			}
+		});
+	};
+
+	document
+		.querySelector(".home-button")
+		.addEventListener("click", handleHomeNavigation);
 };
 
-export { initEventListeners };
+export const IntentPlugin = {
+	name: "intent",
+	install(ctx) {
+		ctx.on("app:ready", ({ query, page }) => {
+			trackScrollActivity(document.documentElement);
+			initTitleListeners();
+			initComponentListeners(ctx);
+			setupHomeButton(ctx);
+
+			if (query) {
+				document.querySelector("bm-search").value = query;
+				ctx.emit("search:input", {
+					keyword: query,
+					immediate: true,
+					page,
+				});
+			}
+		});
+	},
+};

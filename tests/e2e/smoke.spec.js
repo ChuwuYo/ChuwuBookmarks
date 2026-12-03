@@ -278,4 +278,59 @@ test.describe("smoke", () => {
 			result.theme === "dark" ? "#74ceff" : "#23d6e3",
 		);
 	});
+
+	test("first-screen reveal completes before emergency timeout", async ({
+		page,
+	}) => {
+		const deadline = Date.now() + 2500;
+		const remaining = () => Math.max(1, deadline - Date.now());
+		await openApp(page, "/", undefined, { waitForHome: false, settleMs: 0 });
+		await expect(page.locator(".home-message")).toBeVisible({
+			timeout: remaining(),
+		});
+		await expect
+			.poll(
+				() =>
+					page.evaluate(() =>
+						document.documentElement.hasAttribute("data-reveal"),
+					),
+				{ timeout: remaining() },
+			)
+			.toBe(false);
+		expect(Date.now()).toBeLessThan(deadline);
+	});
+
+	test("home button clears search input and URL query", async ({
+		page,
+	}, testInfo) => {
+		await openApp(page);
+		await page.locator("#search-input").fill("demo");
+		await expect(page.locator(".search-result-item").first()).toBeVisible();
+		await expect(page).toHaveURL(/q=demo/);
+
+		if (sidebarStartsCollapsed(testInfo)) {
+			await page.locator("#toggle-sidebar").click();
+		}
+		await page.locator(".home-button").click();
+		await expect(page.locator(".home-message")).toBeVisible();
+		await expect(page.locator("#search-input")).toHaveValue("");
+		await expect(page).not.toHaveURL(/[?&](?:q|page)=/);
+	});
+
+	test("cold-start data load failure renders error and reveals page", async ({
+		page,
+	}) => {
+		await page.route("**/structure.json", (route) => route.abort());
+		await page.route("**/bookmarks.json", (route) => route.abort());
+		await page.route(
+			/^https?:\/\/(?!(?:127\.0\.0\.1|localhost)[:/])/,
+			(route) => route.abort(),
+		);
+		await page.goto("/");
+		await expect(page.locator(".error-message")).toBeVisible({ timeout: 2000 });
+		await expect(page.locator("html")).not.toHaveAttribute(
+			"data-reveal",
+			"loading",
+		);
+	});
 });

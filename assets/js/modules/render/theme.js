@@ -1,9 +1,4 @@
-import {
-	durationMs,
-	easing,
-	prefersReducedMotion,
-	syncGsapWithReducedMotion,
-} from "../utils/motion.js";
+import { durationMs, easing, prefersReducedMotion } from "../utils/motion.js";
 
 const THEME_COLOR = { light: "#23d6e3", dark: "#74ceff" };
 const syncThemeColor = (theme) => {
@@ -15,6 +10,7 @@ const syncThemeColor = (theme) => {
 const THEME_KEY = "theme";
 
 let themeTurn = 0;
+let onThemeCommit = null;
 
 const setRootTheme = (theme) => {
 	const root = document.documentElement;
@@ -24,6 +20,7 @@ const setRootTheme = (theme) => {
 	document
 		.getElementById("theme-toggle")
 		.setAttribute("aria-pressed", String(theme === "dark"));
+	onThemeCommit?.(theme);
 };
 
 let manualTheme = null;
@@ -55,8 +52,7 @@ const followPreference = () => {
 	afterStyleCommit(() => root.removeAttribute(SWITCHING_ATTR));
 };
 
-const initTheme = () => {
-	syncGsapWithReducedMotion();
+const setupThemeRuntime = () => {
 	const theme = preferredTheme();
 	setRootTheme(theme);
 	syncThemeColor(theme);
@@ -241,4 +237,18 @@ const toggleTheme = () => {
 		});
 };
 
-export { initTheme, toggleTheme };
+export const ThemePlugin = {
+	name: "theme",
+	install(ctx) {
+		ctx.on("app:ready", () => {
+			onThemeCommit = (theme) => {
+				ctx.setThemeState(theme);
+				ctx.emit("theme:changed", { theme });
+			};
+			document
+				.getElementById("theme-toggle")
+				.addEventListener("click", toggleTheme);
+			setupThemeRuntime();
+		});
+	},
+};
