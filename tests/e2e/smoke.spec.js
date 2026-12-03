@@ -279,21 +279,16 @@ test.describe("smoke", () => {
 		);
 	});
 
-	test("first-screen reveal leaves loading before emergency timeout", async ({
+	test("first-screen reveal completes before emergency timeout", async ({
 		page,
 	}) => {
 		await openApp(page, "/", undefined, { waitForHome: false });
-		await expect
-			.poll(
-				() =>
-					page.evaluate(() => ({
-						reveal: document.documentElement.dataset.reveal ?? null,
-						hasAppReady:
-							document.documentElement.classList.contains("app-ready"),
-					})),
-				{ timeout: 1500 },
-			)
-			.toEqual({ reveal: null, hasAppReady: false });
+		await expect(page.locator(".home-message")).toBeVisible({ timeout: 1500 });
+		await expect(page.locator("html")).not.toHaveAttribute(
+			"data-reveal",
+			"loading",
+			{ timeout: 1500 },
+		);
 	});
 
 	test("home button clears search input and URL query", async ({

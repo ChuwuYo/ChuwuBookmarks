@@ -67,6 +67,10 @@ export const RendererPlugin = {
 		});
 
 		ctx.on("data:error", ({ error }) => {
+			if (ctx.getSearchSource().length) {
+				revealApp();
+				return;
+			}
 			const viewId = view.showView({
 				content: [dataErrorMessage(error)],
 				mode: "error",
@@ -87,7 +91,16 @@ export const RendererPlugin = {
 				if (search) search.value = "";
 				writeSearchState({ query: "", page: null });
 			}
-			mountHome();
+			try {
+				mountHome();
+			} catch (error) {
+				console.error("Failed to render home:", error);
+				view.showView({
+					content: [dataErrorMessage(error)],
+					mode: "error",
+					folder: null,
+				});
+			}
 		});
 
 		ctx.on("nav:folder", ({ folder }) => {

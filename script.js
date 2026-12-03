@@ -22,13 +22,4 @@ ctx
 
 const bootState = readSearchState();
 ctx.emit("app:boot", bootState);
-
-if (document.readyState === "loading") {
-	document.addEventListener(
-		"DOMContentLoaded",
-		() => ctx.emit("app:ready", bootState),
-		{ once: true },
-	);
-} else {
-	ctx.emit("app:ready", bootState);
-}
+ctx.emit("app:ready", bootState);

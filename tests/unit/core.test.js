@@ -69,8 +69,18 @@ describe("CoreContext", () => {
 		});
 		core.on("async-ev", (detail) => detail.v + 1);
 
-		const results = await core.emitAsync("async-ev", { v: 3 });
+		const originalError = console.error;
+		const logged = [];
+		console.error = (...args) => logged.push(args);
+		let results;
+		try {
+			results = await core.emitAsync("async-ev", { v: 3 });
+		} finally {
+			console.error = originalError;
+		}
 		assert.equal(results.length, 4);
+		assert.equal(logged.length, 2);
+		assert.match(String(logged[0][0]), /Unhandled error in "async-ev"/);
 		assert.deepEqual(results[0], { status: "fulfilled", value: 6 });
 		assert.equal(results[1].status, "rejected");
 		assert.equal(results[1].reason.message, "async-fail");

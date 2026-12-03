@@ -4,16 +4,6 @@ import { writeSearchState } from "../utils/url-state.js";
 import { isCompact } from "../utils/viewport.js";
 import { getSearchWorkerWrapper } from "../worker/index.js";
 
-const searchIndex = {
-	source: null,
-	entries: [],
-	worker: null,
-};
-
-let debounceMs = 0;
-let debounced = null;
-const pendingSearches = new Map();
-
 const buildEntries = (tree) => {
 	const entries = [];
 	const walk = (nodes) => {
@@ -25,43 +15,6 @@ const buildEntries = (tree) => {
 	};
 	walk(Array.isArray(tree) ? tree : []);
 	return entries;
-};
-
-const ensureEntries = (ctx) => {
-	const source = ctx.getSearchSource();
-	if (source !== searchIndex.source) {
-		searchIndex.source = source;
-		searchIndex.entries = buildEntries(source);
-		searchIndex.worker = null;
-	}
-	return searchIndex.entries;
-};
-
-const syncIndex = (ctx, worker) => {
-	ensureEntries(ctx);
-	if (searchIndex.worker === worker) return true;
-	const items = searchIndex.entries.map((node) => [
-		node.title ?? "",
-		node.url ?? "",
-	]);
-	if (!getSearchWorkerWrapper().postMessage({ action: "setIndex", items })) {
-		return false;
-	}
-	searchIndex.worker = worker;
-	return true;
-};
-
-const toResults = (positions) =>
-	positions.flatMap((position) => {
-		const node = searchIndex.entries[position];
-		return node ? [node] : [];
-	});
-
-const postSearchToWorker = (ctx, keyword, viewId) => {
-	const wrapper = getSearchWorkerWrapper();
-	const worker = wrapper.getInstance();
-	if (!worker || !syncIndex(ctx, worker)) return false;
-	return wrapper.postMessage({ action: "search", id: viewId, keyword });
 };
 
 const computeDebounceMs = (count) => {
@@ -92,35 +45,82 @@ const computeDebounceMs = (count) => {
 	return Math.max(MIN_MS, Math.min(MAX_MS, ms));
 };
 
-const startSearch = async (ctx, keyword, page) => {
-	const viewId = ctx.nextView({
-		mode: "search",
-		query: keyword,
-		page: page ?? 1,
-		folder: null,
-	});
-	pendingSearches.set(viewId, { keyword, page });
-	ctx.emit("search:loading", { viewId, keyword });
-
-	if (!ctx.state.fullReady) await ctx.waitForFullData();
-	if (!ctx.isCurrentView(viewId)) return;
-
-	if (!postSearchToWorker(ctx, keyword, viewId)) {
-		pendingSearches.delete(viewId);
-		ctx.emit("search:results", {
-			keyword,
-			results: null,
-			page,
-			viewId,
-			error: new Error("无法启动搜索线程，搜索不可用"),
-		});
-	}
-};
-
 export const SearchWorkerPlugin = {
 	name: "search-worker",
 	install(ctx) {
+		const searchIndex = {
+			source: null,
+			entries: [],
+			worker: null,
+		};
+		let debounceMs = 0;
+		let debounced = null;
+		const pendingSearches = new Map();
 		let workersWired = false;
+
+		const ensureEntries = () => {
+			const source = ctx.getSearchSource();
+			if (source !== searchIndex.source) {
+				searchIndex.source = source;
+				searchIndex.entries = buildEntries(source);
+				searchIndex.worker = null;
+			}
+			return searchIndex.entries;
+		};
+
+		const syncIndex = (worker) => {
+			ensureEntries();
+			if (searchIndex.worker === worker) return true;
+			const items = searchIndex.entries.map((node) => [
+				node.title ?? "",
+				node.url ?? "",
+			]);
+			if (
+				!getSearchWorkerWrapper().postMessage({ action: "setIndex", items })
+			) {
+				return false;
+			}
+			searchIndex.worker = worker;
+			return true;
+		};
+
+		const toResults = (positions) =>
+			positions.flatMap((position) => {
+				const node = searchIndex.entries[position];
+				return node ? [node] : [];
+			});
+
+		const postSearchToWorker = (keyword, viewId) => {
+			const wrapper = getSearchWorkerWrapper();
+			const worker = wrapper.getInstance();
+			if (!worker || !syncIndex(worker)) return false;
+			return wrapper.postMessage({ action: "search", id: viewId, keyword });
+		};
+
+		const startSearch = async (keyword, page) => {
+			const viewId = ctx.nextView({
+				mode: "search",
+				query: keyword,
+				page: page ?? 1,
+				folder: null,
+			});
+			pendingSearches.set(viewId, { keyword, page });
+			ctx.emit("search:loading", { viewId, keyword });
+
+			if (!ctx.state.fullReady) await ctx.waitForFullData();
+			if (!ctx.isCurrentView(viewId)) return;
+
+			if (!postSearchToWorker(keyword, viewId)) {
+				pendingSearches.delete(viewId);
+				ctx.emit("search:results", {
+					keyword,
+					results: null,
+					page,
+					viewId,
+					error: new Error("无法启动搜索线程，搜索不可用"),
+				});
+			}
+		};
 
 		ctx.on("app:ready", () => {
 			if (workersWired) return;
@@ -153,7 +153,7 @@ export const SearchWorkerPlugin = {
 
 		const runSearch = (keyword) => {
 			writeSearchState({ query: keyword, page: null });
-			if (keyword) startSearch(ctx, keyword, null);
+			if (keyword) startSearch(keyword, null);
 			else ctx.emit("nav:home", { clearSearch: false });
 		};
 
@@ -163,7 +163,7 @@ export const SearchWorkerPlugin = {
 				if (immediate) {
 					debounced?.cancel();
 					if (keyword) {
-						startSearch(ctx, keyword, page);
+						startSearch(keyword, page);
 					} else {
 						writeSearchState({ query: "", page: null });
 						ctx.emit("nav:home", { clearSearch: false });
@@ -172,7 +172,7 @@ export const SearchWorkerPlugin = {
 				}
 
 				ctx.nextView();
-				const ms = computeDebounceMs(ensureEntries(ctx).length);
+				const ms = computeDebounceMs(ensureEntries().length);
 				if (!debounced || ms !== debounceMs) {
 					debounced?.cancel();
 					debounceMs = ms;

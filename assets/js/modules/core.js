@@ -43,7 +43,14 @@ export class CoreContext {
 	emitAsync(event, detail = {}) {
 		const handlers = [...(this.#events.get(event) ?? [])];
 		return Promise.allSettled(
-			handlers.map(async (handler) => handler(detail, this)),
+			handlers.map(async (handler) => {
+				try {
+					return await handler(detail, this);
+				} catch (error) {
+					console.error(`[CoreContext] Unhandled error in "${event}":`, error);
+					throw error;
+				}
+			}),
 		);
 	}
 

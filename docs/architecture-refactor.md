@@ -250,7 +250,7 @@ export class CoreContext {
 | 分类 | 事件名 | 载荷 (`detail`) | 派发者 | 订阅者与行为 |
 | --- | --- | --- | --- | --- |
 | 生命周期 | `app:boot` | `{ query, page }` | `script.js` | `HomeAnimationPlugin` 同步初始化减弱动态效果；`RendererPlugin` 在 `!query` 时渲染首页骨架并启动 400ms reveal 兜底；`DataLoaderPlugin` 启动缓存与 Worker 加载 |
-| 生命周期 | `app:ready` | `{ query, page }` | `script.js`（`DOMContentLoaded`） | `RendererPlugin`（`initSidebarState()`）、`ThemePlugin`、`FontSlicePlugin`、`IntentPlugin` 完成 DOM 挂载；若 `query` 非空，`IntentPlugin` 写入搜索框并派发 `search:input`（`immediate: true`） |
+| 生命周期 | `app:ready` | `{ query, page }` | `script.js`（DOM 解析完成后） | `RendererPlugin`（`initSidebarState()`）、`ThemePlugin`、`FontSlicePlugin`、`IntentPlugin` 完成 DOM 挂载；若 `query` 非空，`IntentPlugin` 写入搜索框并派发 `search:input`（`immediate: true`） |
 | 数据流 | `data:before-paint` | `{ tree, source }` | `DataLoaderPlugin`（`emitAsync`） | `FontSlicePlugin` 在缓存树渲染前等待首屏字体分片（上限 300ms） |
 | 数据流 | `data:loaded` | `{ tree, isFull, source }` | `CoreContext.setTree()` | `RendererPlugin` 渲染 `#sidebar-folders` 并 `revealApp()`；`FontSlicePlugin` 在 `isFull: true` 且页面空闲后预加载全量标题分片 |
 | 数据流 | `data:error` | `{ error }` | `DataLoaderPlugin` | `RendererPlugin` 在无缓存且加载失败时展示 `dataErrorMessage(error)` 并 `revealApp()` |
@@ -295,16 +295,7 @@ ctx
 
 const bootState = readSearchState();
 ctx.emit("app:boot", bootState);
-
-if (document.readyState === "loading") {
-	document.addEventListener(
-		"DOMContentLoaded",
-		() => ctx.emit("app:ready", bootState),
-		{ once: true },
-	);
-} else {
-	ctx.emit("app:ready", bootState);
-}
+ctx.emit("app:ready", bootState);
 ```
 
 ---
@@ -319,7 +310,7 @@ if (document.readyState === "loading") {
    - 通过 `data:before-paint` 接入缓存首屏字体等待，彻底解除 `loader/index.js` 对 `font-slices.js` 的直接导入。
 3. **`RendererPlugin`（`assets/js/modules/render/index.js` + `render/view.js` 等）**
    - 私有状态：`render/search.js` 的 `paged` 分页快照、`render/reveal.js` 的 `revealed` 标记。
-   - `render/index.js` 为薄层适配（约 80 行），同时接管侧边栏状态（`initSidebarState` / `closeSidebarOverlay` / `updateSidebarState`）；`render/view.js` 改为 `createView(ctx)` 保持 `#content`/`#breadcrumbs` 唯一写入门禁（`search:loading` 使用 `updateView(viewId, { content: [loadingMessage("正在搜索...")], breadcrumbs: [] })` 而非 `showView()`，避免重复递增 `viewId`）；`render/search.js` 保持稳定模块级 `onPageChanged` 函数引用防止翻页中断时监听泄漏；`render/content.js` 与 `render/search.js` 改为接收 `ctx`。
+   - `render/index.js` 为薄层适配，同时接管侧边栏状态（`initSidebarState` / `closeSidebarOverlay` / `updateSidebarState`）；`render/view.js` 改为 `createView(ctx)` 保持 `#content`/`#breadcrumbs` 唯一写入门禁（`search:loading` 使用 `updateView(viewId, { content: [loadingMessage("正在搜索...")], breadcrumbs: [] })` 而非 `showView()`，避免重复递增 `viewId`）；`render/search.js` 保持稳定模块级 `onPageChanged` 函数引用防止翻页中断时监听泄漏；`render/content.js` 与 `render/search.js` 改为接收 `ctx`。
 4. **`DataLoaderPlugin`（`assets/js/modules/loader/index.js`）**
    - 私有状态：`fullDataLoadPromise`、`cancelBackgroundLoad`。
    - 保留 `hash` 比对去重、后台加载去重与出错清理；缓存命中写入树前先 `await ctx.emitAsync("data:before-paint", { tree, source: "cache" })`。

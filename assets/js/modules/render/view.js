@@ -8,7 +8,7 @@ export const createView = (ctx) => {
 	});
 
 	const showView = ({ content = [], breadcrumbs = [], ...patch } = {}) => {
-		const viewId = ctx.nextView(patch);
+		const viewId = ctx.nextView({ query: "", page: 1, ...patch });
 		fill("content", content);
 		fill("breadcrumbs", breadcrumbs);
 		return viewId;
@@ -21,7 +21,5 @@ export const createView = (ctx) => {
 		return true;
 	};
 
-	const isCurrentView = (viewId) => ctx.isCurrentView(viewId);
-
-	return { showView, updateView, isCurrentView };
+	return { showView, updateView };
 };
