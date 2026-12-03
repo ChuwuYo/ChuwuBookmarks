@@ -20,6 +20,7 @@ export async function openApp(
 		structure = fixture("structure.json"),
 		bookmarksDelay = 0,
 		waitForHome = true,
+		settleMs = 900,
 	} = {},
 ) {
 	await page.route("**/structure.json", (route) =>
@@ -41,7 +42,7 @@ export async function openApp(
 	);
 	await page.goto(path);
 	if (waitForHome) await page.locator(".home-message .chinese-text").waitFor();
-	await settle(page);
+	if (settleMs) await settle(page, settleMs);
 }
 
 /** Wait for fonts and GSAP-driven transitions to finish. */

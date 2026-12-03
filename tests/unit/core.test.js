@@ -229,8 +229,17 @@ describe("CoreContext", () => {
 		};
 		assert.equal(core.resolveFolder(lazyWrongTitle), null);
 
-		core.setTree([], { isFull: true });
+		full.length = 0;
 		assert.equal(core.resolveFolder(lazyById), targetById);
+
+		const replacementTarget = {
+			type: "folder",
+			id: "custom-id",
+			title: "ById",
+			children: [],
+		};
+		core.setTree([replacementTarget], { isFull: true });
+		assert.equal(core.resolveFolder(lazyById), replacementTarget);
 
 		const linkFallbackTarget = {
 			type: "folder",

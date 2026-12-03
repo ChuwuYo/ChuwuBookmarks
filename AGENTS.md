@@ -57,7 +57,7 @@ GitHub Pages, Vercel, Netlify or Cloudflare Pages.
 | Path | Purpose |
 | --- | --- |
 | `index.html`, `script.js` | Entry document (links every stylesheet in cascade order), bootstrap |
-| `assets/js/modules/` | App modules (render, listener, loader, search, worker, store, utils) |
+| `assets/js/modules/` | App modules (core, render, listener, loader, search, worker, store, utils) |
 | `assets/js/data-worker.js`, `assets/js/search-worker.js` | Web Workers for data loading and search |
 | `assets/components/<name>/` | Light-DOM custom elements (JS + CSS pair each), spec in `docs/components.md` |
 | `assets/css/` | Global stylesheets linked from `index.html`; all global colour, focus, radius, z-index and motion tokens live in `base.css`, colour tokens use `light-dark()`; a component's own tunable variables are declared in its component CSS |

@@ -115,7 +115,16 @@ export class CoreContext {
 
 	emitAsync(event, detail = {}) {
 		const handlers = [...(this.#events.get(event) ?? [])];
-		return Promise.allSettled(handlers.map((handler) => handler(detail, this)));
+		return Promise.allSettled(
+			handlers.map(async (handler) => {
+				try {
+					return await handler(detail, this);
+				} catch (error) {
+					console.error(`[CoreContext] Unhandled error in "${event}":`, error);
+					throw error;
+				}
+			}),
+		);
 	}
 
 	// ---- 1. 只读 AST 数据树与双阶段水合 ----
@@ -125,6 +134,7 @@ export class CoreContext {
 		if (isFull) {
 			this.#tree.full = data;
 			this.#tree.pending = false;
+			this.#resolved = new WeakMap();
 			for (const resolve of this.#waiters.splice(0)) resolve(data);
 		} else {
 			this.#tree.structure = data;
@@ -315,7 +325,7 @@ ctx.emit("app:ready", bootState);
    - 私有状态：`fullDataLoadPromise`、`cancelBackgroundLoad`。
    - 保留 `hash` 比对去重、后台加载去重与出错清理；缓存命中写入树前先 `await ctx.emitAsync("data:before-paint", { tree, source: "cache" })`。
 5. **`SearchWorkerPlugin`（`assets/js/modules/search/index.js`）**
-   - 私有状态：`searchIndex`（`{ source, entries, worker }`）、`debounceMs`、`debounced`、`requestedPages`（`Map<viewId, page>` 透传 URL 恢复页码）。
+   - 私有状态：`searchIndex`（`{ source, entries, worker }`）、`debounceMs`、`debounced`、`pendingSearches`（`Map<viewId, { keyword, page }>` 透传关键词与 URL 恢复页码）。
    - 非立即搜索的防抖阶段先调用 `ctx.nextView()` 令旧视图失效。
 6. **`ThemePlugin`（`assets/js/modules/render/theme.js`）**
    - 私有状态：`themeTurn`、`manualTheme`、`switchId`。

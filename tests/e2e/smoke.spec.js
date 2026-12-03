@@ -282,13 +282,22 @@ test.describe("smoke", () => {
 	test("first-screen reveal completes before emergency timeout", async ({
 		page,
 	}) => {
-		await openApp(page, "/", undefined, { waitForHome: false });
-		await expect(page.locator(".home-message")).toBeVisible({ timeout: 1500 });
-		await expect(page.locator("html")).not.toHaveAttribute(
-			"data-reveal",
-			"loading",
-			{ timeout: 1500 },
-		);
+		const deadline = Date.now() + 2500;
+		const remaining = () => Math.max(1, deadline - Date.now());
+		await openApp(page, "/", undefined, { waitForHome: false, settleMs: 0 });
+		await expect(page.locator(".home-message")).toBeVisible({
+			timeout: remaining(),
+		});
+		await expect
+			.poll(
+				() =>
+					page.evaluate(() =>
+						document.documentElement.hasAttribute("data-reveal"),
+					),
+				{ timeout: remaining() },
+			)
+			.toBe(false);
+		expect(Date.now()).toBeLessThan(deadline);
 	});
 
 	test("home button clears search input and URL query", async ({

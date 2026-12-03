@@ -60,6 +60,7 @@ export class CoreContext {
 		if (isFull) {
 			this.#tree.full = data;
 			this.#tree.pending = false;
+			this.#resolved = new WeakMap();
 			for (const resolve of this.#waiters.splice(0)) resolve(data);
 		} else {
 			this.#tree.structure = data;
