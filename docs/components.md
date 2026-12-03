@@ -94,13 +94,13 @@ bm-icon { width: var(--bm-icon-size, 1em); }
 
 ### 加载与地址栏
 
-- `#content` 与 `#breadcrumbs` 只由 `render/view.js` 写入：`showView({ content, breadcrumbs })`
+- `#content` 与 `#breadcrumbs` 只由 `render/view.js` 的 `createView(ctx)` 写入：`showView({ content, breadcrumbs })`
   开始一个新视图（两者整体替换，缺省为空，同时移除 `data-page-changing`）并返回视图 id；
   `updateView(view, { content?, breadcrumbs? })` 只在该视图仍是当前视图时替换给出的部分；
   `isCurrentView(view)` 供异步续写（懒加载文件夹、搜索结果、首页标题逐字动画）在每个
   `await` 之后核对；`leaveView()` 让当前视图的待完成续写失效（搜索输入变化时调用）。
   首页、文件夹、搜索、空结果与错误都在 `#content` 内渲染，各布局只有这一条路径。
-- 首页视图在 `script.js` 启动时直接渲染（只依赖 `site.config.js`）；地址栏带 `q` 时改为显示
+- `script.js` 装配 `CoreContext`（`assets/js/modules/core.js`）与 7 个插件，首页视图在 `app:boot` 时直接渲染（只依赖 `site.config.js`）；地址栏带 `q` 时改为显示
   搜索加载提示。书签数据到达后只渲染侧边栏，不重新渲染主视图。
 - 加载提示、空结果与错误的节点由 `render/message.js` 构建：`loadingMessage(text)` 返回
   `.loading`（`role="status"`），内含 `.loading-spinner` 与 `.loading-text`，转圈尺寸取令牌
@@ -130,7 +130,7 @@ bm-icon { width: var(--bm-icon-size, 1em); }
 - `data-scrolling` 只由 `assets/js/modules/utils/scroll-activity.js` 的
   `trackScrollActivity(root, { idle })` 设置：滚动时加上，停止 `idle`（默认
   `--scroll-idle`）毫秒后移除；用鼠标或笔按住滚动条拖动期间保留，同一指针松开后重新计时。
-  `root` 为 `document.documentElement` 时跟踪页面滚动（由 `script.js` 调用）；
+  `root` 为 `document.documentElement` 时跟踪页面滚动（由 `IntentPlugin` 在 `app:ready` 时调用）；
   传其他元素时用捕获监听跟踪它及其后代中的任意滚动容器。返回取消跟踪的函数。
 - 面包屑与窄屏分页条等横向滚动条带仍隐藏滚动条（`scrollbar-width: none`）。
 
@@ -160,7 +160,7 @@ bm-icon { width: var(--bm-icon-size, 1em); }
 | 当前项 | `aria-current="page"`（分页）/ `aria-current="location"`（面包屑） |
 | 禁用 | 原生 `disabled` |
 | 展开/收起 | 切换按钮的 `aria-expanded` + 侧边栏的 `data-state="expanded" / "collapsed"` |
-| 深色主题 | 主题按钮（`aria-label="深色主题"`）的 `aria-pressed`，由 `render/theme.js` 随 `data-theme` 一起写入 |
+| 深色主题 | 主题按钮（`aria-label="深色主题"`）的 `aria-pressed`，由 `ThemePlugin`（`render/theme.js`）绑定 `#theme-toggle` 并随 `data-theme` 一起写入，同时触发 `theme:changed`；`HomeAnimationPlugin`（`render/home.js`）负责 GSAP / reduced-motion 同步 |
 | 滚动中 | 滚动容器上的 `data-scrolling`（见“滚动条”） |
 | 图标已加载 | `bm-card` 的 `.bookmark-icon[data-loaded]` |
 | 空结果 | 渲染空状态文本节点，不渲染列表 |

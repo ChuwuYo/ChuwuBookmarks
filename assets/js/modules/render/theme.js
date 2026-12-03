@@ -1,9 +1,4 @@
-import {
-	durationMs,
-	easing,
-	prefersReducedMotion,
-	syncGsapWithReducedMotion,
-} from "../utils/motion.js";
+import { durationMs, easing, prefersReducedMotion } from "../utils/motion.js";
 
 const THEME_COLOR = { light: "#23d6e3", dark: "#74ceff" };
 const syncThemeColor = (theme) => {
@@ -68,11 +63,6 @@ const setupThemeRuntime = () => {
 		manualTheme = readStoredTheme();
 		followPreference();
 	});
-};
-
-const initTheme = () => {
-	syncGsapWithReducedMotion();
-	setupThemeRuntime();
 };
 
 /**
@@ -262,5 +252,3 @@ export const ThemePlugin = {
 		});
 	},
 };
-
-export { initTheme, toggleTheme };

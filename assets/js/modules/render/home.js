@@ -4,24 +4,6 @@ import {
 	GSAP_EASE,
 	syncGsapWithReducedMotion,
 } from "../utils/motion.js";
-import { isCurrentView, showView } from "./view.js";
-
-const createHomeStructure = () => {
-	const homeMessage = document.createElement("div");
-	homeMessage.className = "home-message centered-element vertical-center";
-	homeMessage.setAttribute("role", "status");
-	homeMessage.setAttribute("aria-live", "polite");
-
-	const chineseText = document.createElement("div");
-	chineseText.className = "chinese-text";
-
-	const englishText = document.createElement("div");
-	englishText.className = "english-text";
-
-	homeMessage.append(chineseText, englishText);
-
-	return { homeMessage, chineseText, englishText };
-};
 
 const setupHomeTextAnimation = (homeMessage, chineseText, englishText) => {
 	gsap.set(homeMessage, { opacity: 0 });
@@ -194,26 +176,3 @@ export const HomeAnimationPlugin = {
 		});
 	},
 };
-
-const renderHome = () => {
-	const { homeMessage, chineseText, englishText } = createHomeStructure();
-	const view = showView({ content: [homeMessage] });
-
-	setupHomeTextAnimation(homeMessage, chineseText, englishText);
-	createHomeTextTimeline(homeMessage, chineseText, englishText);
-
-	requestAnimationFrame(() => {
-		if (!isCurrentView(view)) return;
-		const { fragment: chineseFragment, spans: chineseSpans } =
-			createCharacterSpans(site.title);
-		chineseText.replaceChildren(chineseFragment);
-		setupChineseCharacterAnimation(chineseSpans);
-
-		const { fragment: englishFragment, spans: englishSpans } =
-			createCharacterSpans(site.subtitle);
-		englishText.replaceChildren(englishFragment);
-		setupEnglishCharacterAnimation(englishSpans);
-	});
-};
-
-export { renderHome };

@@ -1,8 +1,7 @@
 import { createCard } from "../../../components/bm-card/bm-card.js";
 import { prefersReducedMotion } from "../utils/motion.js";
 import { readSearchState, writeSearchState } from "../utils/url-state.js";
-import { noResultsMessage } from "./message.js";
-import { isCurrentView, updateView } from "./view.js";
+import { noResultsMessage, searchUnavailableMessage } from "./message.js";
 
 const ITEMS_PER_PAGE = 20;
 
@@ -56,14 +55,32 @@ const playPageTransition = (content) => {
 	);
 };
 
-const pageFromUrl = (total) => Math.min(readSearchState().page ?? 1, total);
-
-const renderSearchResults = (view, results) => {
-	if (!isCurrentView(view)) return;
+const renderSearchResults = (
+	ctx,
+	view,
+	{ viewId, results, page: requestedPage, error },
+) => {
+	if (!ctx.isCurrentView(viewId)) return;
 	paged = null;
+	const contentEl = document.getElementById("content");
+
+	if (error) {
+		view.updateView(viewId, { content: [searchUnavailableMessage()] });
+		ctx.emit("view:rendered", {
+			container: contentEl,
+			mode: "error",
+			viewId,
+		});
+		return;
+	}
 
 	if (!results?.length) {
-		updateView(view, { content: [noResultsMessage()] });
+		view.updateView(viewId, { content: [noResultsMessage()] });
+		ctx.emit("view:rendered", {
+			container: contentEl,
+			mode: "search",
+			viewId,
+		});
 		return;
 	}
 
@@ -72,25 +89,33 @@ const renderSearchResults = (view, results) => {
 	container.className = "results-container";
 
 	const total = Math.ceil(sorted.length / ITEMS_PER_PAGE);
-	const page = pageFromUrl(total);
+	const page = Math.max(
+		1,
+		Math.min(requestedPage ?? readSearchState().page ?? 1, total),
+	);
 	renderPage(container, sorted, page);
 	writeSearchState({ page });
 
 	if (total <= 1) {
-		updateView(view, { content: [container] });
-		return;
+		view.updateView(viewId, { content: [container] });
+	} else {
+		const pagination = document.createElement("bm-pagination");
+		pagination.setAttribute("label", "搜索结果分页导航");
+		pagination.setAttribute("total", String(total));
+		pagination.setAttribute("current", String(page));
+		view.updateView(viewId, { content: [container, pagination] });
+		paged = { viewId, container, results: sorted };
 	}
 
-	const pagination = document.createElement("bm-pagination");
-	pagination.setAttribute("label", "搜索结果分页导航");
-	pagination.setAttribute("total", String(total));
-	pagination.setAttribute("current", String(page));
-	updateView(view, { content: [container, pagination] });
-	paged = { view, container, results: sorted };
+	ctx.emit("view:rendered", {
+		container: contentEl,
+		mode: "search",
+		viewId,
+	});
 };
 
-const showSearchPage = (page) => {
-	if (!paged || !isCurrentView(paged.view)) return;
+const showSearchPage = (ctx, page) => {
+	if (!paged || !ctx.isCurrentView(paged.viewId)) return;
 	renderPage(paged.container, paged.results, page);
 	playPageTransition(document.getElementById("content"));
 	writeSearchState({ page });

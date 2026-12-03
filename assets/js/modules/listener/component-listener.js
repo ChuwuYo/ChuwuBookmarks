@@ -1,31 +1,30 @@
-import { renderMainContent } from "../render/content.js";
-import { renderHome } from "../render/home.js";
-import { showSearchPage } from "../render/search.js";
-import {
-	closeSidebarOverlay,
-	updateSidebarState,
-} from "../render/sidebar-state.js";
+import { updateSidebarState } from "../render/sidebar-state.js";
 
-const initComponentListeners = (debounceSearch) => {
+const initComponentListeners = (ctx) => {
 	document.addEventListener("bm-open-folder", (event) => {
-		closeSidebarOverlay();
-		renderMainContent(event.detail.item);
+		ctx.emit("nav:folder", { item: event.detail.item });
 	});
 
 	document.addEventListener("bm-navigate", (event) => {
 		const { index } = event.detail;
-		closeSidebarOverlay();
-		if (index < 0) renderHome();
-		else renderMainContent(event.target.path[index]);
+		if (index < 0) {
+			ctx.emit("nav:home", { clearSearch: false });
+		} else {
+			ctx.emit("nav:folder", { item: event.target.path[index] });
+		}
 	});
 
-	document.addEventListener("bm-page-change", (event) =>
-		showSearchPage(event.detail.page),
-	);
+	document.addEventListener("bm-page-change", (event) => {
+		ctx.emit("search:page", { page: event.detail.page });
+	});
 
-	document.addEventListener("bm-search", (event) =>
-		debounceSearch(event.detail.query),
-	);
+	document.addEventListener("bm-search", (event) => {
+		ctx.emit("search:input", {
+			keyword: event.detail.query,
+			immediate: false,
+			page: null,
+		});
+	});
 
 	document.addEventListener("bm-sidebar-toggle", (event) => {
 		updateSidebarState(

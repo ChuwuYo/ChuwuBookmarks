@@ -65,7 +65,7 @@ const loadSearchFontOnFocus = () => {
 	else search.addEventListener("focusin", loadSearchFont, { once: true });
 };
 
-export const FontSlicePlugin = {
+const FontSlicePlugin = {
 	name: "font-slice",
 	install(ctx) {
 		ctx.on("app:ready", () => loadSearchFontOnFocus());
@@ -80,4 +80,4 @@ export const FontSlicePlugin = {
 	},
 };
 
-export { loadFirstScreenFonts, loadSearchFontOnFocus, preloadFontSlices };
+export { FontSlicePlugin };
