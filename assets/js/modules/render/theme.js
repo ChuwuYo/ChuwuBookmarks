@@ -15,6 +15,7 @@ const syncThemeColor = (theme) => {
 const THEME_KEY = "theme";
 
 let themeTurn = 0;
+let onThemeCommit = null;
 
 const setRootTheme = (theme) => {
 	const root = document.documentElement;
@@ -24,6 +25,7 @@ const setRootTheme = (theme) => {
 	document
 		.getElementById("theme-toggle")
 		.setAttribute("aria-pressed", String(theme === "dark"));
+	onThemeCommit?.(theme);
 };
 
 let manualTheme = null;
@@ -55,8 +57,7 @@ const followPreference = () => {
 	afterStyleCommit(() => root.removeAttribute(SWITCHING_ATTR));
 };
 
-const initTheme = () => {
-	syncGsapWithReducedMotion();
+const setupThemeRuntime = () => {
 	const theme = preferredTheme();
 	setRootTheme(theme);
 	syncThemeColor(theme);
@@ -67,6 +68,11 @@ const initTheme = () => {
 		manualTheme = readStoredTheme();
 		followPreference();
 	});
+};
+
+const initTheme = () => {
+	syncGsapWithReducedMotion();
+	setupThemeRuntime();
 };
 
 /**
@@ -239,6 +245,22 @@ const toggleTheme = () => {
 			root.removeAttribute(SWITCHING_ATTR);
 			root.removeAttribute(TRANSITION_ATTR);
 		});
+};
+
+export const ThemePlugin = {
+	name: "theme",
+	install(ctx) {
+		ctx.on("app:ready", () => {
+			onThemeCommit = (theme) => {
+				ctx.setThemeState(theme);
+				ctx.emit("theme:changed", { theme });
+			};
+			document
+				.getElementById("theme-toggle")
+				.addEventListener("click", toggleTheme);
+			setupThemeRuntime();
+		});
+	},
 };
 
 export { initTheme, toggleTheme };

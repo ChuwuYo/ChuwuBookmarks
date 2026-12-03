@@ -3,6 +3,7 @@ import site from "../../../../site.config.js";
 const TITLE_FONT = "LXGW WenKai";
 const HOME_FONT = "DingTalk JinBuTi";
 const FIRST_SCREEN_FONT_WAIT_LIMIT_MS = 300;
+let preloadedTree = null;
 
 const collectTitleCharacters = (nodes, characters = new Set()) => {
 	for (const node of nodes) {
@@ -59,8 +60,24 @@ const preloadFontSlices = (bookmarks) =>
 
 const loadSearchFontOnFocus = () => {
 	const search = document.querySelector("bm-search");
+	if (!search) return;
 	if (search.contains(document.activeElement)) loadSearchFont();
 	else search.addEventListener("focusin", loadSearchFont, { once: true });
+};
+
+export const FontSlicePlugin = {
+	name: "font-slice",
+	install(ctx) {
+		ctx.on("app:ready", () => loadSearchFontOnFocus());
+		ctx.on("data:before-paint", ({ tree }) =>
+			tree ? loadFirstScreenFonts(tree) : undefined,
+		);
+		ctx.on("data:loaded", ({ tree, isFull }) => {
+			if (!isFull || !tree || tree === preloadedTree) return;
+			preloadedTree = tree;
+			preloadFontSlices(tree);
+		});
+	},
 };
 
 export { loadFirstScreenFonts, loadSearchFontOnFocus, preloadFontSlices };

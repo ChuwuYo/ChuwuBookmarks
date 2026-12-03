@@ -1,5 +1,9 @@
 import site from "../../../../site.config.js";
-import { durationS, GSAP_EASE } from "../utils/motion.js";
+import {
+	durationS,
+	GSAP_EASE,
+	syncGsapWithReducedMotion,
+} from "../utils/motion.js";
 import { isCurrentView, showView } from "./view.js";
 
 const createHomeStructure = () => {
@@ -157,6 +161,38 @@ const setupEnglishCharacterAnimation = (spans) => {
 			});
 		}
 	});
+};
+
+const playHomeAnimation = (ctx, { viewId, elements }) => {
+	if (typeof gsap === "undefined") return;
+	const { homeMessage, chineseText, englishText } = elements ?? {};
+	if (!homeMessage || !chineseText || !englishText) return;
+
+	setupHomeTextAnimation(homeMessage, chineseText, englishText);
+	createHomeTextTimeline(homeMessage, chineseText, englishText);
+
+	requestAnimationFrame(() => {
+		if (!ctx.isCurrentView(viewId)) return;
+		const { fragment: chineseFragment, spans: chineseSpans } =
+			createCharacterSpans(site.title);
+		chineseText.replaceChildren(chineseFragment);
+		setupChineseCharacterAnimation(chineseSpans);
+
+		const { fragment: englishFragment, spans: englishSpans } =
+			createCharacterSpans(site.subtitle);
+		englishText.replaceChildren(englishFragment);
+		setupEnglishCharacterAnimation(englishSpans);
+	});
+};
+
+export const HomeAnimationPlugin = {
+	name: "home-animation",
+	install(ctx) {
+		ctx.on("app:boot", () => syncGsapWithReducedMotion());
+		ctx.on("view:rendered", ({ mode, viewId, elements }) => {
+			if (mode === "home") playHomeAnimation(ctx, { viewId, elements });
+		});
+	},
 };
 
 const renderHome = () => {
