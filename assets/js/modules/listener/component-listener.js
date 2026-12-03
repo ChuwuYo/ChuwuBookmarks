@@ -1,8 +1,6 @@
-import { updateSidebarState } from "../render/sidebar-state.js";
-
 const initComponentListeners = (ctx) => {
 	document.addEventListener("bm-open-folder", (event) => {
-		ctx.emit("nav:folder", { item: event.detail.item });
+		ctx.emit("nav:folder", { folder: event.detail.item });
 	});
 
 	document.addEventListener("bm-navigate", (event) => {
@@ -10,7 +8,7 @@ const initComponentListeners = (ctx) => {
 		if (index < 0) {
 			ctx.emit("nav:home", { clearSearch: false });
 		} else {
-			ctx.emit("nav:folder", { item: event.target.path[index] });
+			ctx.emit("nav:folder", { folder: event.target.path[index] });
 		}
 	});
 
@@ -27,10 +25,10 @@ const initComponentListeners = (ctx) => {
 	});
 
 	document.addEventListener("bm-sidebar-toggle", (event) => {
-		updateSidebarState(
-			event.target.closest(".sidebar"),
-			event.detail.collapsed,
-		);
+		ctx.emit("sidebar:toggle", {
+			sidebar: event.target.closest(".sidebar"),
+			collapsed: event.detail.collapsed,
+		});
 	});
 };
 

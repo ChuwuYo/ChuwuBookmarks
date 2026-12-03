@@ -97,8 +97,8 @@ bm-icon { width: var(--bm-icon-size, 1em); }
 - `#content` 与 `#breadcrumbs` 只由 `render/view.js` 的 `createView(ctx)` 写入：`showView({ content, breadcrumbs })`
   开始一个新视图（两者整体替换，缺省为空，同时移除 `data-page-changing`）并返回视图 id；
   `updateView(view, { content?, breadcrumbs? })` 只在该视图仍是当前视图时替换给出的部分；
-  `isCurrentView(view)` 供异步续写（懒加载文件夹、搜索结果、首页标题逐字动画）在每个
-  `await` 之后核对；`leaveView()` 让当前视图的待完成续写失效（搜索输入变化时调用）。
+  `ctx.isCurrentView(view)` 供异步续写（懒加载文件夹、搜索结果、首页标题逐字动画）在每个
+  `await` 之后核对；`ctx.nextView()`（派发 `view:leave`）让当前视图的待完成续写失效（视图切换或搜索输入变化时调用）。
   首页、文件夹、搜索、空结果与错误都在 `#content` 内渲染，各布局只有这一条路径。
 - `script.js` 装配 `CoreContext`（`assets/js/modules/core.js`）与 7 个插件，首页视图在 `app:boot` 时直接渲染（只依赖 `site.config.js`）；地址栏带 `q` 时改为显示
   搜索加载提示。书签数据到达后只渲染侧边栏，不重新渲染主视图。

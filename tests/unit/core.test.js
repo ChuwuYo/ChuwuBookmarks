@@ -20,9 +20,13 @@ describe("CoreContext", () => {
 		const calls = [];
 		let unsubFirst = null;
 
+		let lateCalled = 0;
 		unsubFirst = core.on("ping", (detail, ctx) => {
 			calls.push(["first", detail.n, ctx === core]);
 			unsubFirst();
+			core.on("ping", () => {
+				lateCalled += 1;
+			});
 		});
 		core.on("ping", () => {
 			calls.push(["throws"]);
@@ -49,6 +53,7 @@ describe("CoreContext", () => {
 			["throws"],
 			["third", 2],
 		]);
+		assert.equal(lateCalled, 1);
 		assert.equal(logged.length, 2);
 		assert.match(String(logged[0][0]), /Unhandled error in "ping"/);
 	});
@@ -112,6 +117,10 @@ describe("CoreContext", () => {
 		);
 		assert.equal(core.getSearchSource(), full);
 		assert.equal(events.length, 2);
+		assert.deepEqual(events, [
+			{ tree: structure, isFull: false, source: "cache" },
+			{ tree: full, isFull: true, source: "network" },
+		]);
 	});
 
 	it("handles setFullDataPending and waitForFullData for both success and failure", async () => {
@@ -193,7 +202,6 @@ describe("CoreContext", () => {
 		core.setTree(full, { isFull: true });
 
 		assert.equal(core.resolveFolder(lazyById), targetById);
-		assert.equal(core.resolveFolder(lazyById), targetById);
 
 		const lazyByFolderPath = {
 			type: "folder",
@@ -211,7 +219,15 @@ describe("CoreContext", () => {
 		};
 		assert.equal(core.resolveFolder(lazyWrongTitle), null);
 
-		const linkFallbackTarget = { type: "folder", id: "x", title: "TopLink" };
+		core.setTree([], { isFull: true });
+		assert.equal(core.resolveFolder(lazyById), targetById);
+
+		const linkFallbackTarget = {
+			type: "folder",
+			id: "x",
+			title: "FallbackTarget",
+			children: [],
+		};
 		const coreFallback = new CoreContext();
 		coreFallback.setTree(
 			[
@@ -219,15 +235,18 @@ describe("CoreContext", () => {
 					type: "folder",
 					id: "r",
 					title: "Root",
-					children: [linkFallbackTarget],
+					children: [
+						{ type: "bookmark", title: "Link0", url: "https://a.test" },
+						linkFallbackTarget,
+					],
 				},
 			],
 			{ isFull: true },
 		);
 		const lazyFallback = {
 			type: "folder",
-			id: "0_0",
-			title: "TopLink",
+			id: "0_1",
+			title: "FallbackTarget",
 			_lazyLoad: true,
 		};
 		assert.equal(coreFallback.resolveFolder(lazyFallback), linkFallbackTarget);

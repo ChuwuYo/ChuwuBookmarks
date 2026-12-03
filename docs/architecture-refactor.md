@@ -37,7 +37,7 @@ flowchart TB
 
     DataLoader -->|"data:before-paint / setTree / data:error"| Core
     SearchWorker -->|"search:loading / search:results"| Core
-    Intent -->|"nav:home / nav:folder / search:input / search:page"| Core
+    Intent -->|"nav:home / nav:folder / search:input / search:page / sidebar:toggle"| Core
 
     Core -->|"app:boot / app:ready / view:leave"| Renderer
     Core -->|"view:rendered (mode=home)"| HomeAnim
@@ -105,7 +105,11 @@ export class CoreContext {
 	emit(event, detail = {}) {
 		const handlers = [...(this.#events.get(event) ?? [])];
 		for (const handler of handlers) {
-			handler(detail, this);
+			try {
+				handler(detail, this);
+			} catch (error) {
+				console.error(`[CoreContext] Unhandled error in "${event}":`, error);
+			}
 		}
 	}
 
@@ -241,19 +245,20 @@ export class CoreContext {
 
 ## 四、事件与启动契约
 
-全部 14 个核心事件固定如下，任何插件不得派发或依赖未声明的隐式事件：
+全部 15 个核心事件固定如下，任何插件不得派发或依赖未声明的隐式事件：
 
 | 分类 | 事件名 | 载荷 (`detail`) | 派发者 | 订阅者与行为 |
 | --- | --- | --- | --- | --- |
 | 生命周期 | `app:boot` | `{ query, page }` | `script.js` | `HomeAnimationPlugin` 同步初始化减弱动态效果；`RendererPlugin` 在 `!query` 时渲染首页骨架并启动 400ms reveal 兜底；`DataLoaderPlugin` 启动缓存与 Worker 加载 |
-| 生命周期 | `app:ready` | `{ query, page }` | `script.js`（`DOMContentLoaded`） | `ThemePlugin`、`FontSlicePlugin`、`IntentPlugin` 完成 DOM 挂载；若 `query` 非空，`IntentPlugin` 写入搜索框并派发 `search:input`（`immediate: true`） |
+| 生命周期 | `app:ready` | `{ query, page }` | `script.js`（`DOMContentLoaded`） | `RendererPlugin`（`initSidebarState()`）、`ThemePlugin`、`FontSlicePlugin`、`IntentPlugin` 完成 DOM 挂载；若 `query` 非空，`IntentPlugin` 写入搜索框并派发 `search:input`（`immediate: true`） |
 | 数据流 | `data:before-paint` | `{ tree, source }` | `DataLoaderPlugin`（`emitAsync`） | `FontSlicePlugin` 在缓存树渲染前等待首屏字体分片（上限 300ms） |
 | 数据流 | `data:loaded` | `{ tree, isFull, source }` | `CoreContext.setTree()` | `RendererPlugin` 渲染 `#sidebar-folders` 并 `revealApp()`；`FontSlicePlugin` 在 `isFull: true` 且页面空闲后预加载全量标题分片 |
 | 数据流 | `data:error` | `{ error }` | `DataLoaderPlugin` | `RendererPlugin` 在无缓存且加载失败时展示 `dataErrorMessage(error)` 并 `revealApp()` |
-| 用户意图 | `nav:home` | `{ clearSearch = true }` | `IntentPlugin` / `SearchWorkerPlugin` | `IntentPlugin` 收起覆盖侧栏；`RendererPlugin` 按 `clearSearch` 清空 `<bm-search>` 与 URL `q`/`page` 并渲染首页 |
-| 用户意图 | `nav:folder` | `{ folder }` | `IntentPlugin` | `IntentPlugin` 收起覆盖侧栏；`RendererPlugin` 渲染面包屑与文件夹卡片（`_lazyLoad` 时先显示加载态并 `await ctx.waitForFullData()`） |
+| 用户意图 | `nav:home` | `{ clearSearch = true }` | `IntentPlugin` / `SearchWorkerPlugin` | `RendererPlugin` 收起覆盖侧栏、按 `clearSearch` 清空 `<bm-search>` 与 URL `q`/`page` 并渲染首页 |
+| 用户意图 | `nav:folder` | `{ folder }` | `IntentPlugin` | `RendererPlugin` 收起覆盖侧栏、渲染面包屑与文件夹卡片（`_lazyLoad` 时先显示加载态并 `await ctx.waitForFullData()`） |
 | 用户意图 | `search:input` | `{ keyword, immediate, page }` | `IntentPlugin` | `SearchWorkerPlugin`：空词时派发 `nav:home({ clearSearch: false })`；非空时按规模动态防抖（`immediate` 跳过）并查询 `search-worker.js` |
 | 用户意图 | `search:page` | `{ page }` | `IntentPlugin` | `RendererPlugin` 在当前搜索结果集内翻页、播放 `data-page-changing` 过渡并同步 URL `page` |
+| 用户意图 | `sidebar:toggle` | `{ sidebar, collapsed }` | `IntentPlugin` | `RendererPlugin` 调用 `updateSidebarState(sidebar, collapsed)` 切换侧边栏展开/收起状态 |
 | 视图与状态 | `view:leave` | `{ previousViewId, viewId }` | `CoreContext.nextView()` | `render/view.js` 统一清除 `#content[data-page-changing]` |
 | 视图与状态 | `search:loading` | `{ viewId, keyword }` | `SearchWorkerPlugin` | `RendererPlugin` 在指定 `viewId` 下挂载 `loadingMessage("正在搜索...")` |
 | 视图与状态 | `search:results` | `{ keyword, results, page, viewId, error }` | `SearchWorkerPlugin` | `RendererPlugin` 校验 `ctx.isCurrentView(viewId)`，渲染分页 `<bm-card>` 与 `<bm-pagination>` 并同步 URL `page` |
@@ -314,7 +319,7 @@ if (document.readyState === "loading") {
    - 通过 `data:before-paint` 接入缓存首屏字体等待，彻底解除 `loader/index.js` 对 `font-slices.js` 的直接导入。
 3. **`RendererPlugin`（`assets/js/modules/render/index.js` + `render/view.js` 等）**
    - 私有状态：`render/search.js` 的 `paged` 分页快照、`render/reveal.js` 的 `revealed` 标记。
-   - `render/index.js` 为薄层适配（约 70 行）；`render/view.js` 改为 `createView(ctx)` 保持 `#content`/`#breadcrumbs` 唯一写入门禁；`render/search.js` 保持稳定模块级 `onPageChanged` 函数引用防止翻页中断时监听泄漏；`render/content.js` 与 `render/search.js` 改为接收 `ctx`。
+   - `render/index.js` 为薄层适配（约 80 行），同时接管侧边栏状态（`initSidebarState` / `closeSidebarOverlay` / `updateSidebarState`）；`render/view.js` 改为 `createView(ctx)` 保持 `#content`/`#breadcrumbs` 唯一写入门禁（`search:loading` 使用 `updateView(viewId, { content: [loadingMessage("正在搜索...")], breadcrumbs: [] })` 而非 `showView()`，避免重复递增 `viewId`）；`render/search.js` 保持稳定模块级 `onPageChanged` 函数引用防止翻页中断时监听泄漏；`render/content.js` 与 `render/search.js` 改为接收 `ctx`。
 4. **`DataLoaderPlugin`（`assets/js/modules/loader/index.js`）**
    - 私有状态：`fullDataLoadPromise`、`cancelBackgroundLoad`。
    - 保留 `hash` 比对去重、后台加载去重与出错清理；缓存命中写入树前先 `await ctx.emitAsync("data:before-paint", { tree, source: "cache" })`。
@@ -325,14 +330,14 @@ if (document.readyState === "loading") {
    - 私有状态：`themeTurn`、`manualTheme`、`switchId`。
    - 移除 `syncGsapWithReducedMotion()`；在 `setRootTheme(theme)` 实际提交 `data-theme` 时通过回调通知，避免在 `startViewTransition` 异步回调执行前读到旧主题，并统一覆盖点击、系统偏好与跨标签 `storage` 同步。
 7. **`IntentPlugin`（`assets/js/modules/listener/index.js` + `component-listener.js`）**
-   - 保留 `component-listener.js` 作为 `bm-*` 事件的唯一委托入口；将 `.home-button`、`initSidebarState()`、`initTitleListeners()` 与 `trackScrollActivity(document.documentElement)` 收拢进 `listener/index.js`，删除 `listener/ui-listener.js`。
+   - 保留 `component-listener.js` 作为 `bm-*` 事件的唯一委托入口；将 `.home-button`、`initTitleListeners()` 与 `trackScrollActivity(document.documentElement)` 收拢进 `listener/index.js`，删除 `listener/ui-listener.js`，实现 `listener/` 对 `render/` 零横向导入。
 
 ---
 
 ## 六、分步实施路线图
 
 - **Step 0（绿色基线）**：在 `tests/` 运行 `npm run lint && npm test`，确认重构前全量通过。
-- **Step 1（微内核与单测）**：新增 `assets/js/modules/core.js` 与 `tests/unit/core.test.js`，覆盖 `on`/`emit`/取消订阅安全性、`emitAsync`、`WeakMap` 父索引与 `getBreadcrumbs()`、已有全量数据时防降级、`resolveFolder` 按 `id` 与 `"0_1_0"` 路径寻址、`nextView()` 触发 `view:leave` 与 `isCurrentView()` 校验，运行 `node --test tests/unit/core.test.js`。
+- **Step 1（微内核与单测）**：新增 `assets/js/modules/core.js` 与 `tests/unit/core.test.js`，覆盖 `on`/`emit`/取消订阅安全性、单监听器抛错隔离、`emitAsync`、`WeakMap` 父索引与 `getBreadcrumbs()`、已有全量数据时防降级、`resolveFolder` 按 `id` 与 `"0_1_0"` 路径寻址、`nextView()` 触发 `view:leave` 与 `isCurrentView()` 校验，运行 `node --test tests/unit/core.test.js`。
 - **Step 2（外围 3 插件双导出过渡）**：依次改造 `render/theme.js`、`loader/font-slices.js`、`render/home.js`，保留旧导出供当前 `script.js` 使用并新增 `*Plugin` 导出，每步运行 `npm run lint && npm run test:smoke`。
 - **Step 3（核心 4 插件去横向导入）**：改造 `loader/index.js`、`search/index.js`、`render/view.js` + `render/index.js`、`listener/index.js` + `component-listener.js`，消除全部横向 `import`。
 - **Step 4（切换入口与全量回归）**：更新 `script.js` 装配 7 个插件；删除 `listener/ui-listener.js` 与 Step 2 临时兼容导出；同步更新 `index.html` 的 `<link rel="modulepreload">` 列表及 `AGENTS.md`、`docs/components.md`；在 `tests/` 运行 `npm run lint && npm test` 完成全量回归验证。

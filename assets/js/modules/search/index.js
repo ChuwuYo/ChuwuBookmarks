@@ -147,6 +147,7 @@ export const SearchWorkerPlugin = {
 		});
 
 		ctx.on("view:leave", ({ previousViewId }) => {
+			debounced?.cancel();
 			pendingSearches.delete(previousViewId);
 		});
 

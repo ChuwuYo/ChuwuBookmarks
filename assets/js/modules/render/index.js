@@ -2,13 +2,15 @@ import site from "../../../../site.config.js";
 import { writeSearchState } from "../utils/url-state.js";
 import { renderMainContent } from "./content.js";
 import { dataErrorMessage, loadingMessage } from "./message.js";
+import { revealApp } from "./reveal.js";
 import { renderSearchResults, showSearchPage } from "./search.js";
 import { renderSidebar } from "./sidebar.js";
+import {
+	closeSidebarOverlay,
+	initSidebarState,
+	updateSidebarState,
+} from "./sidebar-state.js";
 import { createView } from "./view.js";
-
-const revealApp = () => {
-	document.documentElement.classList.add("app-ready");
-};
 
 const createHomeElements = () => {
 	const homeMessage = document.createElement("div");
@@ -55,6 +57,10 @@ export const RendererPlugin = {
 			setTimeout(revealApp, 400);
 		});
 
+		ctx.on("app:ready", () => {
+			initSidebarState();
+		});
+
 		ctx.on("data:loaded", ({ tree }) => {
 			renderSidebar(tree);
 			revealApp();
@@ -75,6 +81,7 @@ export const RendererPlugin = {
 		});
 
 		ctx.on("nav:home", ({ clearSearch = true } = {}) => {
+			closeSidebarOverlay();
 			if (clearSearch !== false) {
 				const search = document.querySelector("bm-search");
 				if (search) search.value = "";
@@ -83,8 +90,13 @@ export const RendererPlugin = {
 			mountHome();
 		});
 
-		ctx.on("nav:folder", ({ item, folder }) => {
-			renderMainContent(ctx, view, item ?? folder);
+		ctx.on("nav:folder", ({ folder }) => {
+			closeSidebarOverlay();
+			renderMainContent(ctx, view, folder);
+		});
+
+		ctx.on("sidebar:toggle", ({ sidebar, collapsed }) => {
+			updateSidebarState(sidebar, collapsed);
 		});
 
 		ctx.on("search:loading", ({ viewId }) => {

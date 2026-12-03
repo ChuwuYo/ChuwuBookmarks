@@ -1,7 +1,3 @@
-import {
-	closeSidebarOverlay,
-	initSidebarState,
-} from "../render/sidebar-state.js";
 import { trackScrollActivity } from "../utils/scroll-activity.js";
 import { initComponentListeners } from "./component-listener.js";
 import { initTitleListeners } from "./title-listener.js";
@@ -32,11 +28,7 @@ const setupHomeButton = (ctx) => {
 export const IntentPlugin = {
 	name: "intent",
 	install(ctx) {
-		ctx.on("nav:home", closeSidebarOverlay);
-		ctx.on("nav:folder", closeSidebarOverlay);
-
 		ctx.on("app:ready", ({ query, page }) => {
-			initSidebarState();
 			trackScrollActivity(document.documentElement);
 			initTitleListeners();
 			initComponentListeners(ctx);
