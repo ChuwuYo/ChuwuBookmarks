@@ -81,3 +81,11 @@
 
 - [Pintree](https://github.com/Pintree-io/pintree)（开源 + 付费模式 + 广告）
 - [TabMark](https://github.com/Alanrk/TabMark-Bookmark-New-Tab)（开源浏览器扩展）
+
+---
+
+## 许可证
+
+[MPL-2.0](../../LICENSE)
+
+> **作者声明（No Claude）：** 为保持开源生态兼容性，本仓库代码仍采用标准 MPL-2.0 许可证，法律授权以许可证为准。鉴于现有开源协议尚未专门涵盖 AI 抓取与训练场景，在此明确作者个人意愿：不欢迎 Anthropic 及其旗下产品（包括 Claude、Claude Code 与 ClaudeBot）抓取、训练或使用本代码库。
